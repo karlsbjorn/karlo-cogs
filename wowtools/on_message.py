@@ -7,7 +7,7 @@ from io import BytesIO
 from typing import List, Optional
 
 import discord
-from aiohttp import ClientResponseError
+from aiohttp import ClientError, ClientResponseError
 from PIL import Image
 from redbot.core import commands
 
@@ -93,12 +93,13 @@ class OnMessage:
                     )
                     cleanup.callback(attachment.close)
                     files.append(attachment)
-                    embed = discord.Embed(title=embed.title, url=embed.url, colour=embed.colour)
-                    embed.set_image(url=f"attachment://{filename}")
-                embeds.append(embed)
+                else:
+                    embeds.append(embed)
             if files:
                 kwargs["files"] = files
-            await send(embeds=embeds, **kwargs)
+            if embeds:
+                kwargs["embeds"] = embeds
+            await send(**kwargs)
 
     async def is_valid(self, message: discord.Message) -> bool:
         # check whether the message was sent in a guild
@@ -207,6 +208,7 @@ class OnMessage:
     async def make_embed(self, description_method, media_method, result, obj_type):
         result_description = await description_method(result["data"]["id"])
         result_icon = await media_method(result["data"]["id"])
+        icon_url = result_icon["assets"][0]["value"]
         description = self.generate_description(result_description, obj_type)
         if description and len(description) > 4096:
             description = description[:4095].rstrip() + "…"
@@ -215,17 +217,24 @@ class OnMessage:
             description=description,
             url=f"https://www.wowhead.com/{obj_type}={result['data']['id']}",
             colour=(
-                await self.get_spell_colour(result_icon["assets"][0]["value"])
+                await self.get_spell_colour(icon_url)
                 if obj_type == "spell"
                 else self.get_item_rarity_color(result_description.get("quality"))
             ),
         )
-        embed.set_thumbnail(url=result_icon["assets"][0]["value"])
+        embed.set_thumbnail(url=icon_url)
         image = None
         if obj_type == "item" and result_description.get("preview_item"):
             preview = result_description["preview_item"]
             if not preview.get("description") and result_description.get("description"):
                 preview = {**preview, "description": result_description["description"]}
+            icon_data = None
+            try:
+                async with self.session.get(icon_url, timeout=5) as response:
+                    response.raise_for_status()
+                    icon_data = await response.read()
+            except (ClientError, asyncio.TimeoutError):
+                log.debug("Could not download item icon for %s", result["data"]["id"], exc_info=True)
             try:
                 image = await asyncio.to_thread(
                     render_item_tooltip,
@@ -233,6 +242,7 @@ class OnMessage:
                     str(embed.colour),
                     preview,
                     self.format_sell_price(preview),
+                    icon_data,
                 )
             except (OSError, ValueError, TypeError):
                 log.warning("Could not render item tooltip for %s", result["data"]["id"], exc_info=True)

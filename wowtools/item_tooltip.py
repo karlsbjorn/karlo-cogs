@@ -1,6 +1,6 @@
 from io import BytesIO
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
 
 TEXT = "#eef0f7"
@@ -9,7 +9,7 @@ GREEN = "#72e593"
 MUTED = "#a9b1c8"
 
 
-def render_item_tooltip(title, rarity, item, price):
+def render_item_tooltip(title, rarity, item, price, icon_data=None):
     """Render a compact, game-style card from Blizzard's item preview."""
     width, padding = 440, 16
     content_width = width - 2 * padding
@@ -17,6 +17,14 @@ def render_item_tooltip(title, rarity, item, price):
     heading = ImageFont.load_default(size=22)
     ruler = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     rows = []
+    icon_size = 44
+    icon = None
+    if icon_data:
+        try:
+            with Image.open(BytesIO(icon_data)) as source:
+                icon = ImageOps.fit(source.convert("RGBA"), (icon_size, icon_size))
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            pass
 
     def add(text, color=TEXT, *, right=None, font=body, gap=0):
         if not (text or right):
@@ -75,24 +83,29 @@ def render_item_tooltip(title, rarity, item, price):
 
     positions = []
     y = padding
-    for left, right, color, font, gap in rows:
+    for index, (left, right, color, font, gap) in enumerate(rows):
         y += gap
         right_width = ruler.textlength(right, font=font) if right else 0
         if right and ruler.textlength(left, font=font) + right_width + 12 > content_width:
             left = "\n".join(filter(None, (left, right)))
             right = None
-        lines = list(wrap_pixels(left, content_width, ruler, font))
+        row_width = content_width - icon_size - 12 if index == 0 and icon else content_width
+        lines = list(wrap_pixels(left, row_width, ruler, font))
         line_height = sum(font.getmetrics()) + 3
         for line in lines:
             positions.append((padding, y, line, font, color, "lt"))
             y += line_height
         if right:
             positions.append((width - padding, y - line_height, right, font, color, "rt"))
+        if index == 0 and icon:
+            y = max(y, padding + icon_size + 4)
 
     image = Image.new("RGB", (width, y + padding), "#131824")
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, width - 1, image.height - 1), outline="#434e66")
     draw.rectangle((1, 1, 3, image.height - 2), fill=rarity)
+    if icon:
+        image.paste(icon, (width - padding - icon_size, padding), icon)
     for x, top, text, font, color, anchor in positions:
         draw.text((x, top), text, font=font, fill=color, anchor=anchor)
     output = BytesIO()
