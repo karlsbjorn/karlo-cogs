@@ -1,6 +1,8 @@
+import asyncio
 import itertools
 import logging
 import re
+from contextlib import ExitStack
 from io import BytesIO
 from typing import List, Optional
 
@@ -10,6 +12,7 @@ from PIL import Image
 from redbot.core import commands
 
 from wowtools.exceptions import InvalidBlizzardAPI
+from wowtools.item_tooltip import render_item_tooltip
 
 log = logging.getLogger("red.karlo-cogs.wowtools")
 
@@ -41,31 +44,61 @@ class OnMessage:
 
         batch = []
         for embed in embeds:
-            if len(batch) == 10 or sum(map(len, batch)) + len(embed) > 6000:
+            if len(batch) == 10 or sum(len(entry[0]) for entry in batch) + len(embed[0]) > 6000:
                 await self.send_tooltips(message, batch)
                 batch = []
             batch.append(embed)
         await self.send_tooltips(message, batch)
 
-    async def send_tooltips(self, message: discord.Message, embeds: List[discord.Embed]):
-        try:
-            await message.channel.send(embeds=embeds)
-        except discord.Forbidden:  # most likely a linked channel
-            if not message.guild:
+    async def send_tooltips(self, message: discord.Message, tooltips):
+        if any(image for _, image in tooltips):
+            try:
+                await self.post_tooltips(message, tooltips, with_images=True)
                 return
-            webhooks = await message.channel.webhooks()  # pyright: ignore[reportAttributeAccessIssue]
+            except discord.HTTPException as error:
+                if error.status not in (400, 403, 413):
+                    raise
+                log.debug("Image tooltip upload failed, sending text instead", exc_info=True)
+        await self.post_tooltips(message, tooltips, with_images=False)
 
-            webhook = None
-            for wh in webhooks:
-                if wh.name == "WoWTools":
-                    webhook = wh
-            if not webhook:
-                webhook = await message.channel.create_webhook(name="WoWTools")  # pyright: ignore[reportAttributeAccessIssue]
-            await webhook.send(
-                embeds=embeds,
+    async def post_tooltips(self, message, tooltips, *, with_images):
+        try:
+            await self.send_tooltip_batch(message.channel.send, tooltips, with_images)
+        except discord.Forbidden:  # Linked channels may require a webhook.
+            if not message.guild:
+                raise
+            webhooks = await message.channel.webhooks()
+            webhook = next((hook for hook in webhooks if hook.name == "WoWTools"), None)
+            if webhook is None:
+                webhook = await message.channel.create_webhook(name="WoWTools")
+            await self.send_tooltip_batch(
+                webhook.send,
+                tooltips,
+                with_images,
                 username=message.guild.me.display_name,
                 avatar_url=message.guild.me.display_avatar.url,
             )
+
+    @staticmethod
+    async def send_tooltip_batch(send, tooltips, with_images, **kwargs):
+        embeds = []
+        files = []
+        with ExitStack() as cleanup:
+            for index, (embed, image) in enumerate(tooltips):
+                if with_images and image:
+                    filename = f"item-tooltip-{index + 1}.png"
+                    buffer = cleanup.enter_context(BytesIO(image))
+                    attachment = discord.File(
+                        buffer, filename=filename, description=(embed.description or embed.title)[:1024]
+                    )
+                    cleanup.callback(attachment.close)
+                    files.append(attachment)
+                    embed = discord.Embed(title=embed.title, url=embed.url, colour=embed.colour)
+                    embed.set_image(url=f"attachment://{filename}")
+                embeds.append(embed)
+            if files:
+                kwargs["files"] = files
+            await send(embeds=embeds, **kwargs)
 
     async def is_valid(self, message: discord.Message) -> bool:
         # check whether the message was sent in a guild
@@ -98,7 +131,9 @@ class OnMessage:
         pattern = r"\[(.*?)\]" # "[item name]"
         return re.findall(pattern, string)
 
-    async def get_embeds(self, search_strings: List[str]) -> List[discord.Embed]:
+    async def get_embeds(
+        self, search_strings: List[str]
+    ) -> List[tuple[discord.Embed, Optional[bytes]]]:
         api_client = self.blizzard.get("us")
         if not api_client:
             raise InvalidBlizzardAPI
@@ -164,6 +199,8 @@ class OnMessage:
         embed = self.on_message_cache.get(cache_key)
         if embed is None:
             embed = await self.make_embed(description_method, media_method, result, obj_type)
+            if len(self.on_message_cache) >= 128:
+                del self.on_message_cache[next(iter(self.on_message_cache))]
             self.on_message_cache[cache_key] = embed
         return embed
 
@@ -184,7 +221,22 @@ class OnMessage:
             ),
         )
         embed.set_thumbnail(url=result_icon["assets"][0]["value"])
-        return embed
+        image = None
+        if obj_type == "item" and result_description.get("preview_item"):
+            preview = result_description["preview_item"]
+            if not preview.get("description") and result_description.get("description"):
+                preview = {**preview, "description": result_description["description"]}
+            try:
+                image = await asyncio.to_thread(
+                    render_item_tooltip,
+                    embed.title,
+                    str(embed.colour),
+                    preview,
+                    self.format_sell_price(preview),
+                )
+            except (OSError, ValueError, TypeError):
+                log.warning("Could not render item tooltip for %s", result["data"]["id"], exc_info=True)
+        return embed, image
 
     def generate_description(self, description, obj_type):
         if obj_type == "spell":
@@ -260,15 +312,8 @@ class OnMessage:
             for effect in item_set.get("effects") or []
         )
 
-        sell_price = (preview.get("sell_price") or {}).get("display_strings") or {}
-        coins = " ".join(
-            f"{sell_price[coin]}{suffix}"
-            for coin, suffix in (("gold", "g"), ("silver", "s"), ("copper", "c"))
-            if sell_price.get(coin) not in (None, "", "0", 0)
-        )
-        price = f"{sell_price['header']} {coins}" if sell_price.get("header") and coins else None
         durability = (preview.get("durability") or {}).get("display_string")
-        details = separator.join(filter(None, (durability, price)))
+        details = separator.join(filter(None, (durability, self.format_sell_price(preview))))
         sections = [
             "\n".join(filter(None, lines)),
             "\n".join(filter(None, effects)),
@@ -276,6 +321,16 @@ class OnMessage:
             "\n".join(filter(None, (*requirements, details, f"*{flavor}*" if flavor else None))),
         ]
         return "\n\n".join(filter(None, sections)) or None
+
+    @staticmethod
+    def format_sell_price(preview):
+        sell_price = (preview.get("sell_price") or {}).get("display_strings") or {}
+        coins = " ".join(
+            f"{sell_price[coin]}{suffix}"
+            for coin, suffix in (("gold", "g"), ("silver", "s"), ("copper", "c"))
+            if sell_price.get(coin) not in (None, "", "0", 0)
+        )
+        return f"{sell_price['header']} {coins}" if sell_price.get("header") and coins else None
 
     @staticmethod
     def highlight_effect_label(text: Optional[str]) -> Optional[str]:

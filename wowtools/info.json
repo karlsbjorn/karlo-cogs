@@ -7,7 +7,7 @@
     "requirements": [
         "tabulate",
         "aiolimiter",
-        "Pillow",
+        "Pillow>=10.1",
         "aiowowapi==2.1.5",
         "raiderio-async",
         "dictdiffer",
