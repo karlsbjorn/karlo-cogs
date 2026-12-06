@@ -39,6 +39,15 @@ class OnMessage:
         if not embeds:
             return
 
+        batch = []
+        for embed in embeds:
+            if len(batch) == 10 or sum(map(len, batch)) + len(embed) > 6000:
+                await self.send_tooltips(message, batch)
+                batch = []
+            batch.append(embed)
+        await self.send_tooltips(message, batch)
+
+    async def send_tooltips(self, message: discord.Message, embeds: List[discord.Embed]):
         try:
             await message.channel.send(embeds=embeds)
         except discord.Forbidden:  # most likely a linked channel
@@ -151,19 +160,22 @@ class OnMessage:
     async def get_or_fetch_embed(
         self, media_method, description_method, result, result_id, obj_type
     ):
-        if self.on_message_cache.get(result_id):
-            embed = self.on_message_cache.get(result_id)
-        else:
+        cache_key = (obj_type, result_id)
+        embed = self.on_message_cache.get(cache_key)
+        if embed is None:
             embed = await self.make_embed(description_method, media_method, result, obj_type)
-            self.on_message_cache[result_id] = embed
+            self.on_message_cache[cache_key] = embed
         return embed
 
     async def make_embed(self, description_method, media_method, result, obj_type):
         result_description = await description_method(result["data"]["id"])
         result_icon = await media_method(result["data"]["id"])
+        description = self.generate_description(result_description, obj_type)
+        if description and len(description) > 4096:
+            description = description[:4095].rstrip() + "…"
         embed = discord.Embed(
             title=result["data"]["name"]["en_US"],
-            description=self.generate_description(result_description, obj_type),
+            description=description,
             url=f"https://www.wowhead.com/{obj_type}={result['data']['id']}",
             colour=(
                 await self.get_spell_colour(result_icon["assets"][0]["value"])
@@ -177,42 +189,78 @@ class OnMessage:
     def generate_description(self, description, obj_type):
         if obj_type == "spell":
             return description["description"]
-        if obj_type == "item" and description.get("preview_item"):
-            preview = description["preview_item"]
-            generated_str = ""
-            if preview.get("level"):
-                generated_str += f"**{preview['level']['display_string']}**"
-            if preview.get("binding"):
-                generated_str += f"\n{preview['binding']['name']}"
+        if obj_type != "item":
+            return None
 
-            # if preview.get("item_class"):
-            #     generated_str += f"\n{preview['item_class']['name']}"
-            if preview.get("item_subclass"):
-                generated_str += f"\n{preview['item_subclass']['name']}"
-            if preview.get("inventory_type"):
-                generated_str += f" - {preview['inventory_type']['name']}\n"
+        preview = description.get("preview_item") or {}
+        level = (preview.get("level") or {}).get("display_string")
+        subclass = (preview.get("item_subclass") or {}).get("name")
+        inventory_type = preview.get("inventory_type") or {}
+        slot = inventory_type.get("name") if inventory_type.get("type") != "NON_EQUIP" else None
+        if preview.get("is_subclass_hidden"):
+            subclass = None
 
-            if preview.get("weapon"):
-                generated_str += (
-                    f"{preview['weapon']['damage']['display_string']}\n"
-                    f"{preview['weapon']['dps']['display_string']}\n"
-                )
+        weapon = preview.get("weapon") or {}
+        damage_and_speed = (
+            (weapon.get(key) or {}).get("display_string") for key in ("damage", "attack_speed")
+        )
+        lines = [
+            (preview.get("name_description") or {}).get("display_string"),
+            f"**{level}**" if level else None,
+            (preview.get("binding") or {}).get("name"),
+            preview.get("unique_equipped") or preview.get("limit_category"),
+            "  ·  ".join(filter(None, (slot, subclass))),
+            "  ·  ".join(filter(None, damage_and_speed)),
+            (weapon.get("dps") or {}).get("display_string"),
+        ]
+        for stat in (
+            preview.get("armor"),
+            preview.get("shield_block"),
+            *(preview.get("stats") or []),
+        ):
+            lines.append(((stat or {}).get("display") or {}).get("display_string"))
+        for socket in preview.get("sockets") or []:
+            lines.append(
+                socket.get("display_string") or (socket.get("socket_type") or {}).get("name")
+            )
+        lines.append(preview.get("socket_bonus"))
+        lines.append((preview.get("durability") or {}).get("display_string"))
 
-            if preview.get("stats"):
-                for stat in preview["stats"]:
-                    generated_str += f"\n{stat['display']['display_string']}"
+        effects = [
+            spell.get("description") or (spell.get("spell") or {}).get("name")
+            for spell in preview.get("spells") or []
+        ]
+        requirements = [
+            requirement.get("display_string")
+            for requirement in (preview.get("requirements") or {}).values()
+            if isinstance(requirement, dict)
+        ]
+        flavor = preview.get("description") or description.get("description")
 
-            if preview.get("spells"):
-                generated_str += "\n".join(
-                    [
-                        f"\n\n**{spell['spell']['name']}**\n{spell['description']}"
-                        for spell in preview["spells"]
-                    ]
-                )
+        item_set = preview.get("set") or {}
+        set_name = item_set.get("display_string") or (item_set.get("item_set") or {}).get("name")
+        set_lines = [f"**{set_name}**" if set_name else None]
+        set_lines.extend(
+            (piece.get("item") or {}).get("name") for piece in item_set.get("items") or []
+        )
+        set_lines.extend(effect.get("display_string") for effect in item_set.get("effects") or [])
 
-            if preview.get("requirements") and preview["requirements"].get("level"):
-                generated_str += f"\n\n{preview['requirements']['level']['display_string']}"
-            return generated_str
+        sell_price = (preview.get("sell_price") or {}).get("display_strings") or {}
+        coins = " ".join(
+            f"{sell_price[coin]}{suffix}"
+            for coin, suffix in (("gold", "g"), ("silver", "s"), ("copper", "c"))
+            if sell_price.get(coin) not in (None, "", "0", 0)
+        )
+        price = f"{sell_price['header']} {coins}" if sell_price.get("header") and coins else None
+        sections = [
+            "\n".join(filter(None, lines)),
+            "\n".join(filter(None, effects)),
+            "\n".join(filter(None, requirements)),
+            f"*{flavor}*" if flavor else None,
+            "\n".join(filter(None, set_lines)),
+            price,
+        ]
+        return "\n\n".join(filter(None, sections)) or None
 
     async def get_spell_colour(self, url: str) -> discord.Color:
         """Get the average colour of an image by averaging the RGB values of all pixels."""
