@@ -95,8 +95,6 @@ class WoWTools(
         self.roster_cache: dict[int, dict] = {}
         self.update_dungeon_scoreboard.start()
         log.info("Dungeon scoreboard updater started.")
-        self.guild_log.start()
-        log.info("Guild log updater started.")
         self.update_countdown_channels.start()
         log.info("Countdown channel updater started.")
         self.update_bot_status.start()
@@ -126,6 +124,8 @@ class WoWTools(
         raiderio_api_key = await self.bot.get_shared_api_tokens("raiderio")
         self.raiderio_api = RaiderIO(api_key=raiderio_api_key.get("api_key"))
         await self.create_bnet_objs()
+        self.guild_log.start()
+        log.info("Guild log updater started.")
 
     async def create_bnet_objs(self):
         blizzard_api = await self.bot.get_shared_api_tokens("blizzard")
