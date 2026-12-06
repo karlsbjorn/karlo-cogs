@@ -200,34 +200,45 @@ class OnMessage:
         if preview.get("is_subclass_hidden"):
             subclass = None
 
+        separator = " · "
         weapon = preview.get("weapon") or {}
-        damage_and_speed = (
-            (weapon.get(key) or {}).get("display_string") for key in ("damage", "attack_speed")
+        weapon_details = (
+            (weapon.get(key) or {}).get("display_string")
+            for key in ("damage", "attack_speed", "dps")
         )
-        lines = [
-            (preview.get("name_description") or {}).get("display_string"),
+        identity = (
             f"**{level}**" if level else None,
+            (preview.get("name_description") or {}).get("display_string"),
+            slot,
+            subclass,
+        )
+        restrictions = (
             (preview.get("binding") or {}).get("name"),
             preview.get("unique_equipped") or preview.get("limit_category"),
-            "  ·  ".join(filter(None, (slot, subclass))),
-            "  ·  ".join(filter(None, damage_and_speed)),
-            (weapon.get("dps") or {}).get("display_string"),
+        )
+        lines = [
+            separator.join(filter(None, identity)),
+            separator.join(filter(None, restrictions)),
+            separator.join(filter(None, weapon_details)),
         ]
-        for stat in (
-            preview.get("armor"),
-            preview.get("shield_block"),
-            *(preview.get("stats") or []),
-        ):
-            lines.append(((stat or {}).get("display") or {}).get("display_string"))
+        stat_lines = [
+            ((stat or {}).get("display") or {}).get("display_string")
+            for stat in (
+                preview.get("armor"),
+                preview.get("shield_block"),
+                *(preview.get("stats") or []),
+            )
+        ]
+        stats = list(filter(None, stat_lines))
+        lines.extend(separator.join(stats[index:index + 3]) for index in range(0, len(stats), 3))
         for socket in preview.get("sockets") or []:
             lines.append(
                 socket.get("display_string") or (socket.get("socket_type") or {}).get("name")
             )
         lines.append(preview.get("socket_bonus"))
-        lines.append((preview.get("durability") or {}).get("display_string"))
-
         effects = [
-            spell.get("description") or (spell.get("spell") or {}).get("name")
+            self.highlight_effect_label(spell.get("description"))
+            or (spell.get("spell") or {}).get("name")
             for spell in preview.get("spells") or []
         ]
         requirements = [
@@ -239,11 +250,15 @@ class OnMessage:
 
         item_set = preview.get("set") or {}
         set_name = item_set.get("display_string") or (item_set.get("item_set") or {}).get("name")
-        set_lines = [f"**{set_name}**" if set_name else None]
-        set_lines.extend(
+        piece_names = (
             (piece.get("item") or {}).get("name") for piece in item_set.get("items") or []
         )
-        set_lines.extend(effect.get("display_string") for effect in item_set.get("effects") or [])
+        pieces = separator.join(filter(None, piece_names))
+        set_lines = [f"**{set_name}**" if set_name else None, f"*{pieces}*" if pieces else None]
+        set_lines.extend(
+            self.highlight_effect_label(effect.get("display_string"))
+            for effect in item_set.get("effects") or []
+        )
 
         sell_price = (preview.get("sell_price") or {}).get("display_strings") or {}
         coins = " ".join(
@@ -252,15 +267,21 @@ class OnMessage:
             if sell_price.get(coin) not in (None, "", "0", 0)
         )
         price = f"{sell_price['header']} {coins}" if sell_price.get("header") and coins else None
+        durability = (preview.get("durability") or {}).get("display_string")
+        details = separator.join(filter(None, (durability, price)))
         sections = [
             "\n".join(filter(None, lines)),
             "\n".join(filter(None, effects)),
-            "\n".join(filter(None, requirements)),
-            f"*{flavor}*" if flavor else None,
             "\n".join(filter(None, set_lines)),
-            price,
+            "\n".join(filter(None, (*requirements, details, f"*{flavor}*" if flavor else None))),
         ]
         return "\n\n".join(filter(None, sections)) or None
+
+    @staticmethod
+    def highlight_effect_label(text: Optional[str]) -> Optional[str]:
+        if not text:
+            return text
+        return re.sub(r"^(Equip|Use|Chance on hit|\(\d+\) Set)\s*:", r"**\1:**", text)
 
     async def get_spell_colour(self, url: str) -> discord.Color:
         """Get the average colour of an image by averaging the RGB values of all pixels."""
