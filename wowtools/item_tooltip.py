@@ -17,7 +17,7 @@ def render_item_tooltip(title, rarity, item, price, icon_data=None):
     heading = ImageFont.load_default(size=22)
     ruler = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     rows = []
-    icon_size = 44
+    icon_size = 56
     icon = None
     if icon_data:
         try:
@@ -100,12 +100,30 @@ def render_item_tooltip(title, rarity, item, price, icon_data=None):
         if index == 0 and icon:
             y = max(y, padding + icon_size + 4)
 
-    image = Image.new("RGB", (width, y + padding), "#131824")
+    height = y + padding
+    scale = 4
+    size = (width * scale, height * scale)
+    radius = 10 * scale
+    trim = 2 * scale
+    silhouette = Image.new("L", size)
+    ImageDraw.Draw(silhouette).rounded_rectangle(
+        (0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255
+    )
+    interior_mask = Image.new("L", size)
+    ImageDraw.Draw(interior_mask).rounded_rectangle(
+        (trim, trim, size[0] - trim - 1, size[1] - trim - 1),
+        radius=radius - trim,
+        fill=255,
+    )
+    interior = Image.new("RGB", size, "#131824")
+    ImageDraw.Draw(interior).rectangle((0, 0, trim + 4 * scale - 1, size[1] - 1), fill=rarity)
+    frame = Image.new("RGB", size, "#434e66")
+    frame.paste(interior, mask=interior_mask)
+    image = frame.resize((width, height), Image.Resampling.BOX)
+    image.putalpha(silhouette.resize((width, height), Image.Resampling.BOX))
     draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, width - 1, image.height - 1), outline="#434e66")
-    draw.rectangle((1, 1, 3, image.height - 2), fill=rarity)
     if icon:
-        image.paste(icon, (width - padding - icon_size, padding), icon)
+        image.alpha_composite(icon, (width - padding - icon_size, padding))
     for x, top, text, font, color, anchor in positions:
         draw.text((x, top), text, font=font, fill=color, anchor=anchor)
     output = BytesIO()
