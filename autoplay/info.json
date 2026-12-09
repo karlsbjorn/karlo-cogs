@@ -8,5 +8,9 @@
     "min_bot_version": "3.5.0.dev306",
     "max_bot_version": "3.5.99",
     "type": "COG",
+    "required_privileged_intents": {
+        "members": "Keeps the selected Discord member in the member cache so the bot can receive their Spotify activity updates.",
+        "presences": "Reads the selected Discord member's Spotify activity to play the same track and follow track changes, pauses, and resumes."
+    },
     "end_user_data_statement": "This cog does not persistently store data or metadata about users."
 }

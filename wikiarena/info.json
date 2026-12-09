@@ -8,6 +8,10 @@
     "min_bot_version": "3.5.0.dev0",
     "max_bot_version": "3.5.99",
     "type": "COG",
+    "required_privileged_intents": {},
+    "optional_privileged_intents": {
+        "members": "Looks up the Discord usernames of players with saved scores in the member cache so their scores can be displayed on the global leaderboard."
+    },
     "end_user_data_statement": "This cog does not persistently store data or metadata about users.",
     "hidden": true
 }

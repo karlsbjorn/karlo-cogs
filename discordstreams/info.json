@@ -7,6 +7,10 @@
     "min_bot_version": "3.5.21.dev0",
     "max_bot_version": "3.5.99",
     "type": "COG",
+    "required_privileged_intents": {},
+    "optional_privileged_intents": {
+        "presences": "Reads the streaming member's Discord activity to display their current game and available activity details in the Go Live alert."
+    },
     "end_user_data_statement": "This cog does not persistently store data or metadata about users.",
     "min_python_version": [3, 10, 0]
 }
