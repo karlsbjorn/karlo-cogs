@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: karlo-cogs\n"
-"POT-Creation-Date: 2025-05-03 12:21+0000\n"
-"PO-Revision-Date: 2025-05-14 01:42\n"
+"POT-Creation-Date: 2026-12-09 17:06+0000\n"
+"PO-Revision-Date: 2026-12-09 17:06\n"
 "Last-Translator: \n"
 "Language-Team: Serbian (Cyrillic)\n"
 "MIME-Version: 1.0\n"
@@ -17,6 +17,18 @@ msgstr ""
 "X-Crowdin-File-ID: 37\n"
 "Language: sr_SP\n"
 
+#: autoplay/__init__.py:20
+msgid "AutoPlay could not read required privileged intents from info.json."
+msgstr ""
+
+#: autoplay/__init__.py:24
+msgid "AutoPlay needs required_privileged_intents to be an object in info.json."
+msgstr ""
+
+#: autoplay/__init__.py:31
+msgid "AutoPlay requires these Discord intents to be enabled before it can load: {intents}"
+msgstr ""
+
 #: autoplay/autoplay.py:19
 #, docstring
 msgid "Automatically play music that a guild member is listening to on Spotify."
@@ -26,15 +38,19 @@ msgstr ""
 msgid "Start AutoPlay"
 msgstr ""
 
-#: autoplay/autoplay.py:67
+#: autoplay/autoplay.py:54
+msgid "Autoplay has been toggled off."
+msgstr ""
+
+#: autoplay/autoplay.py:74
 msgid "This can only be used in a guild."
 msgstr ""
 
-#: autoplay/autoplay.py:90
+#: autoplay/autoplay.py:97
 msgid "I am not in a voice channel. Please connect to a voice channel and then use this command."
 msgstr ""
 
-#: autoplay/autoplay.py:100
+#: autoplay/autoplay.py:107
 msgid "I'll now play whatever {member} is listening to.\n"
 "To stop autoplay, use a player command like `stop`"
 msgstr ""
