@@ -1,4 +1,4 @@
-PYTHON ?= python3.10
+PYTHON ?= python3.14
 
 # Python Code Style
 reformat:

@@ -20,14 +20,16 @@ async def setup(bot):
             _("AutoPlay could not read required privileged intents from info.json.")
         ) from exc
     if not isinstance(required_intents, dict):
-        raise CogLoadError(_("AutoPlay needs required_privileged_intents to be an object in info.json."))
+        raise CogLoadError(
+            _("AutoPlay needs required_privileged_intents to be an object in info.json.")
+        )
 
     intents = bot.intents
     missing_intents = [name for name in required_intents if not getattr(intents, name, False)]
     if missing_intents:
         raise CogLoadError(
             _(
-                "AutoPlay requires these Discord intents to be enabled before it can load ({intents})."
+                "AutoPlay requires these Discord intents to be enabled before it can load: {intents}"
             ).format(intents=", ".join(missing_intents))
         )
 
