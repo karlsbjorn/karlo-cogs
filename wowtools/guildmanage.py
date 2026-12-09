@@ -192,7 +192,9 @@ class GuildManage:
             try:
                 await asyncio.wait_for(self.log_guild_changes(guild), timeout=60)
             except InvalidBlizzardAPI:
-                log.warning("Blizzard API credentials are unavailable for Discord guild %s.", guild.id)
+                log.warning(
+                    "Blizzard API credentials are unavailable for Discord guild %s.", guild.id
+                )
             except asyncio.TimeoutError:
                 log.warning("Guild log update timed out for Discord guild %s.", guild.id)
             except Exception:
