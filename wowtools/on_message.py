@@ -388,7 +388,7 @@ class OnMessage:
         if rarity.lower() == "legendary":
             return discord.Color.from_str("#ff8000")
         if rarity.lower() == "artifact":
-            return discord.Color.from_str("#e6cc80	")
+            return discord.Color.from_str("#e6cc80")
         if rarity.lower() == "heirloom":
             return discord.Color.from_str("#00ccff")
         if rarity.lower() == "wow_token":
