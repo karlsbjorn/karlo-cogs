@@ -112,6 +112,8 @@ class Chart:
         label = "MYTHIC+"
         if self.guild_name:
             name = self.guild_name.upper()
+            if name in ("JAHACI RUMENE KADULJE", "JAHAČI RUMENE KADULJE"):
+                name = "JAHAČI"
             suffix = " / MYTHIC+"
             while len(name) > 1 and self.draw.textlength(name + suffix, font=font(24)) > available * 3:
                 name = name[:-2] + "…"
