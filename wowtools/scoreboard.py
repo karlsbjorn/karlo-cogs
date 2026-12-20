@@ -5,9 +5,6 @@ from enum import Enum
 from typing import List, Optional
 
 import discord
-import plotly.graph_objects as go
-import plotly.io as pio
-import plotly.express as px
 from aiohttp import ClientResponseError
 from discord.ext import tasks
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
@@ -19,6 +16,9 @@ from tabulate import tabulate
 
 from wowtools.exceptions import InvalidBlizzardAPI
 from wowtools.models import Character
+
+from .score_charts import SEASON_START
+from .score_views import Statistics
 
 log = logging.getLogger("red.karlo-cogs.wowtools")
 _ = Translator("WoWTools", __file__)
@@ -124,6 +124,7 @@ class Scoreboard:
                     )
                 )
             )
+            return
         if sb_msg_id:  # Remove the old scoreboard
             await self._delete_scoreboard(
                 ctx,
@@ -133,14 +134,23 @@ class Scoreboard:
         await self.config.guild(ctx.guild).scoreboard_channel.set(channel.id)
         try:
             if image_enabled and channel.permissions_for(ctx.guild.me).attach_files:
-                embed, img_file = await self._generate_dungeon_scoreboard(ctx, image=True)
+                name, realm, region, blacklist = await self._get_guild_config(ctx)
+                if not (name and realm and region):
+                    raise ValueError(_("Configure the guild name, realm and region first."))
+                rows = await self._get_dungeon_scores(
+                    name, 20, realm, region, blacklist, image=True, guild=ctx.guild
+                )
+                files, view = await self._image_board(
+                    ctx.guild, rows, await self.get_season_title_cutoff(region),
+                    await self.bot.get_embed_color(channel),
+                )
             else:
                 embed = await self._generate_dungeon_scoreboard(ctx)
         except Exception as e:
             await ctx.send(_("Command failed successfully. {e}").format(e=e), ephemeral=True)
             return
         if image_enabled and channel.permissions_for(ctx.guild.me).attach_files:
-            sb_msg = await channel.send(file=img_file, embed=embed)
+            sb_msg = await channel.send(files=files, view=view)
         else:
             sb_msg = await channel.send(embed=embed)
         await self.config.guild(ctx.guild).scoreboard_message.set(sb_msg.id)
@@ -258,15 +268,15 @@ class Scoreboard:
         desc = _("Season 1 of Midnight is over.\n").format(
             timestamp=int(datetime.now(timezone.utc).timestamp())
         )
+        cutoff = await self.get_season_title_cutoff(region)
         desc += _("Score cutoff for the season title was: `{cutoff}`\n").format(
-            cutoff=await self.get_season_title_cutoff(region)
+            cutoff=cutoff
         )
 
         if image:
-            img_file = await self._generate_scoreboard_image(
-                tabulate_list, dev_guild=ctx.guild.id in DEV_GUILDS
+            files, view = await self._image_board(
+                ctx.guild, tabulate_list, cutoff, embed.color, locked=True
             )
-            embed.set_image(url=f"attachment://{img_file.filename}")
         else:
             formatted_rankings = box(
                 tabulate(
@@ -287,7 +297,7 @@ class Scoreboard:
 
         try:
             if image:
-                await sb_msg.edit(embed=embed, attachments=[img_file])
+                await sb_msg.edit(embed=None, attachments=files, view=view)
             else:
                 await sb_msg.edit(embed=embed, attachments=[])
         except discord.Forbidden:
@@ -296,12 +306,14 @@ class Scoreboard:
                 f"due to missing permissions.",
                 exc_info=True,
             )
+            return
         except discord.HTTPException:
             log.error(
                 f"Failed to edit scoreboard message in guild {ctx.guild.id} ({ctx.guild.name}).",
                 exc_info=True,
             )
 
+            return
         await self.config.guild(ctx.guild).scoreboard_channel.clear()
         await self.config.guild(ctx.guild).scoreboard_message.clear()
         await ctx.send(_("Scoreboard locked."))
@@ -361,20 +373,7 @@ class Scoreboard:
             )
             embed.set_author(name=guild.name, icon_url=guild.icon.url)
             if image:
-                img_file = await self._generate_scoreboard_image(
-                    tabulate_list, dev_guild=guild.id in DEV_GUILDS
-                )
-                chart_file = await self._generate_scoreboard_chart(
-                    self.prune_not_current_season(
-                        await self.config.guild(guild).scoreboard_chart_score_cache()
-                    )
-                )
-                view = await ScoreboardView(
-                    score_cutoff=cutoff,
-                    scoreboard_image_link=f"attachment://{img_file.filename}",
-                    scoreboard_chart_link=f"attachment://{chart_file.filename}",
-                    accent_color=await self.bot.get_embed_color(sb_msg),
-                ).make_container()
+                files, view = await self._image_board(guild, tabulate_list, cutoff, embed.color)
             else:
                 formatted_rankings = box(
                     tabulate(
@@ -396,7 +395,7 @@ class Scoreboard:
 
             try:
                 if image:
-                    await sb_msg.edit(embed=None, attachments=[img_file, chart_file], view=view)
+                    await sb_msg.edit(embed=None, attachments=files, view=view)
                 else:
                     embed.description = desc
                     await sb_msg.edit(embed=embed, attachments=[])
@@ -414,10 +413,8 @@ class Scoreboard:
 
     @staticmethod
     def prune_not_current_season(score_cache: dict) -> dict:
-        cutoff = 1787112000  # mn season 2
-
         filtered = {
-            char: {ts: v for ts, v in cache.items() if int(ts) >= cutoff}
+            char: {ts: v for ts, v in cache.items() if int(ts) >= SEASON_START}
             for char, cache in score_cache.items()
         }
         return {char: cache for char, cache in filtered.items() if cache}
@@ -469,7 +466,7 @@ class Scoreboard:
 
         lb = {}
         async with self.config.guild(guild).scoreboard_chart_score_cache() as score_cache:
-            # TODO: Surely there's a better way to do literally everything below
+            timestamp = int(datetime.now(timezone.utc).timestamp())
             for char in roster["guildRoster"]["roster"]:
                 char_name: str = char["character"]["name"]
                 if any(char.isdigit() for char in char_name):
@@ -477,11 +474,11 @@ class Scoreboard:
                 score = char["keystoneScores"]["allScore"]
 
                 if score > 250 and char_name.lower() not in sb_blacklist:
-                    # unique? cache only top 10%?
-                    if score not in score_cache.get(char_name, {}).values():
-                        score_cache.setdefault(char_name, {})[
-                            int(datetime.now(timezone.utc).timestamp())
-                        ] = score
+                    # A correction or a new season can revisit a previously recorded value.
+                    history = score_cache.setdefault(char_name, {})
+                    latest = max(history, key=int, default=None)
+                    if latest is None or int(latest) < SEASON_START or history[latest] != score:
+                        history[str(timestamp)] = score
                     if image:
                         class_color: str = ClassColor.get_class_color(
                             char["character"]["class"]["name"]
@@ -499,6 +496,7 @@ class Scoreboard:
 
         lb = dict(sorted(lb.items(), key=lambda i: i[1], reverse=True))
 
+        self.statistics.rosters[guild.id] = tuple(lb)
         chars = list(lb.keys())[:max_chars]
         scores = list(lb.values())[:max_chars]
 
@@ -644,99 +642,13 @@ class Scoreboard:
 
         return discord.File(fp=img_obj, filename="scoreboard.png")
 
-    async def _generate_scoreboard_chart(self, score_cache: dict) -> discord.File:
-        latest_scores = {
-            char: cache[max(cache.keys())] for char, cache in score_cache.items() if cache
-        }
-        top = sorted(latest_scores, key=lambda c: latest_scores[c], reverse=True)[:15]
-
-        fig = go.Figure()
-
-        for char_name in top:
-            history = score_cache[char_name]
-
-            sorted_history = sorted(history.items(), key=lambda item: int(item[0]))
-            timestamps = [
-                datetime.fromtimestamp(int(ts), tz=timezone.utc) for ts, _ in sorted_history
-            ]
-            scores = [score for _, score in sorted_history]
-
-            fig.add_trace(
-                go.Scatter(
-                    x=timestamps,
-                    y=scores,
-                    mode="lines+text" if len(scores) > 1 else "markers+text",
-                    name=char_name,
-                    text=[""] * (len(scores) - 1) + [char_name],  # label on last
-                    textposition="middle right",
-                    textfont=dict(size=24),
-                    line=dict(width=4),
-                    cliponaxis=False,
-                )
-            )
-        TEAM_MEMBERS = ["Epulis", "Zudu", "Alestrox", "Yasko", "Ilianna"]
-        TEAM_NAME = "Elitisti"
-        team_histories = {
-            m: score_cache[m] for m in TEAM_MEMBERS if m in score_cache and score_cache[m]
-        }
-
-        if team_histories:
-            all_ts = sorted({int(ts) for h in team_histories.values() for ts in h})
-
-            team_points = []
-            for ts in all_ts:
-                member_scores = []
-                for history in team_histories.values():
-                    known = [int(t) for t in history if int(t) <= ts]
-                    if known:
-                        member_scores.append(history[str(max(known))])
-                if member_scores:
-                    team_points.append((ts, sum(member_scores) / len(member_scores)))
-
-            if team_points:
-                team_latest = team_points[-1][1]
-                cutoff = latest_scores[top[-1]] if len(top) >= 20 else 0
-
-                if team_latest >= cutoff:
-                    t_times = [
-                        datetime.fromtimestamp(ts, tz=timezone.utc) for ts, _ in team_points
-                    ]
-                    t_scores = [s for _, s in team_points]
-
-                    fig.add_trace(
-                        go.Scatter(
-                            x=t_times,
-                            y=t_scores,
-                            mode="lines+text" if len(t_scores) > 1 else "markers+text",
-                            name=TEAM_NAME,
-                            text=[""] * (len(t_scores) - 1) + [TEAM_NAME],
-                            textposition="middle right",
-                            textfont=dict(size=18, color="gold"),
-                            line=dict(width=5, color="gold", dash="dash"),
-                            cliponaxis=False,
-                        )
-                    )
-
-        fig.update_layout(
-            paper_bgcolor="#0d0d0d",
-            plot_bgcolor="#0d0d0d",
-            font=dict(color="white"),
-            showlegend=False,
-            colorway=px.colors.qualitative.Light24,
-            xaxis=dict(
-                gridcolor="#333",
-                showgrid=True,
-                title=_("Time"),
-            ),
-            yaxis=dict(
-                gridcolor="#333",
-                showgrid=True,
-                title=_("Mythic+ Score"),
-            ),
-        )
-
-        img_bytes = pio.to_image(fig, format="png", width=900, height=1150, scale=2)
-        return discord.File(io.BytesIO(img_bytes), filename="scoreboard_chart.png")
+    async def _image_board(self, guild, rows, cutoff, color, *, locked=False):
+        image = await self._generate_scoreboard_image(rows, dev_guild=guild.id in DEV_GUILDS)
+        heatmap = await self.statistics.file(guild)
+        view = ScoreboardView(
+            cutoff, f"attachment://{image.filename}", f"attachment://{heatmap.filename}", color
+        ).make_container(locked=locked)
+        return [image, heatmap], view
 
     async def fetch_discord_name(self, char_name: str) -> str:
         character: Character | None = (
@@ -1050,13 +962,11 @@ class ScoreboardView(discord.ui.LayoutView):
         self.scoreboard_chart_link = scoreboard_chart_link
         self.accent_color = accent_color
 
-    async def make_container(self):
+    def make_container(self, *, locked=False):
         container = discord.ui.Container(
             discord.ui.TextDisplay(content=self.title),
             discord.ui.TextDisplay(
-                content=_("Score cutoff for season title: `{cutoff}`\n").format(
-                    cutoff=self.score_cutoff
-                )
+                content=_("Score cutoff for season title: `{cutoff}`").format(cutoff=self.score_cutoff)
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.MediaGallery(
@@ -1067,12 +977,18 @@ class ScoreboardView(discord.ui.LayoutView):
                 discord.MediaGalleryItem(media=self.scoreboard_chart_link),
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-            discord.ui.TextDisplay(
-                content=_(
-                    "-# Last updated <t:{timestamp}:R>.\n-# Updates every 5 minutes."
-                ).format(timestamp=int(datetime.now(timezone.utc).timestamp()))
-            ),
             accent_color=self.accent_color,
         )
+        if locked:
+            footer = _("-# Scoreboard locked.")
+        else:
+            container.add_item(discord.ui.ActionRow(Statistics.menu()))
+            footer = _("-# Last updated <t:{timestamp}:R>.\n-# Updates every 5 minutes.").format(
+                timestamp=int(datetime.now(timezone.utc).timestamp())
+            )
+        container.add_item(discord.ui.TextDisplay(content=footer))
         self.add_item(container)
+        # Only the cog's persistent view handles the menu. Avoid registering a
+        # message-specific callback that would shadow it after a refresh/reload.
+        self.stop()
         return self

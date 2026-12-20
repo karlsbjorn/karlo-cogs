@@ -21,6 +21,7 @@ from .on_message import OnMessage
 from .pvp import PvP
 from .raiderio import Raiderio
 from .scoreboard import Scoreboard
+from .score_views import Statistics
 from .token import Token
 from .user_installable.auctionhouse import UserInstallableAuctionHouse
 from .user_installable.raiderio import UserInstallableRaiderio
@@ -93,6 +94,7 @@ class WoWTools(
         self.blizzard: dict[str, WowApi] = {}
         self.cvar_cache: list[CVar] = []
         self.roster_cache: dict[int, dict] = {}
+        self.statistics = Statistics(self)
         self.update_dungeon_scoreboard.start()
         log.info("Dungeon scoreboard updater started.")
         self.update_countdown_channels.start()
@@ -124,6 +126,7 @@ class WoWTools(
         raiderio_api_key = await self.bot.get_shared_api_tokens("raiderio")
         self.raiderio_api = RaiderIO(api_key=raiderio_api_key.get("api_key"))
         await self.create_bnet_objs()
+        self.bot.add_view(self.statistics)
         self.guild_log.start()
         log.info("Guild log updater started.")
 
@@ -472,6 +475,7 @@ class WoWTools(
 
     async def cog_unload(self):
         self.bot.loop.create_task(self.session.close())
+        self.statistics.stop()
         self.update_dungeon_scoreboard.cancel()
         self.guild_log.cancel()
         self.update_countdown_channels.cancel()
