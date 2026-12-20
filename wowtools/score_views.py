@@ -13,7 +13,7 @@ from .score_charts import Chart, Season, titles
 
 _ = Translator("WoWTools", __file__)
 log = logging.getLogger("red.karlo-cogs.wowtools")
-SELECT_ID = "wowtools:scoreboard:stats"
+BUTTON_ID = "wowtools:scoreboard:stats"
 DEFAULTS = {"heat": 12, "race": 8, "rank": 8, "winners": 1}
 
 
@@ -34,9 +34,9 @@ class Statistics(discord.ui.View):
         self.cache = {}
         self.cooldowns = {}
         self.private_views = WeakSet()
-        select = self.menu()
-        select.callback = self.open_chart
-        self.add_item(select)
+        button = self.stats_button()
+        button.callback = self.open_chart
+        self.add_item(button)
 
     def stop(self):
         for view in list(self.private_views):
@@ -44,11 +44,11 @@ class Statistics(discord.ui.View):
         super().stop()
 
     @staticmethod
-    def menu():
-        return discord.ui.Select(
-            custom_id=SELECT_ID,
-            placeholder=_("View statistics privately"),
-            options=select_options(),
+    def stats_button():
+        return discord.ui.Button(
+            custom_id=BUTTON_ID,
+            label=_("Extra stats"),
+            style=discord.ButtonStyle.secondary,
         )
 
     async def file(self, guild, mode="heat", weeks=12):
@@ -56,7 +56,7 @@ class Statistics(discord.ui.View):
         region = await config.region()
         blacklist = set(await config.scoreboard_blacklist())
         if guild.id not in self.rosters:
-            # A user can click the persistent menu before the first post-restart refresh.
+            # A user can click the button before the first post-restart refresh.
             await self.cog._get_dungeon_scores(
                 await config.real_guild_name(),
                 20,
@@ -87,8 +87,7 @@ class Statistics(discord.ui.View):
         return discord.File(io.BytesIO(images[mode, weeks]), filename=f"mythic-{mode}.png")
 
     async def open_chart(self, interaction):
-        mode = interaction.data["values"][0]
-        await self.show(interaction, mode, DEFAULTS.get(mode, 0))
+        await self.show(interaction, "winners", DEFAULTS["winners"])
 
     async def show(self, interaction, mode, weeks, *, private=False):
         if private and not interaction.message.flags.ephemeral:
@@ -109,12 +108,14 @@ class Statistics(discord.ui.View):
                 return
             now = time.monotonic()
             self.cooldowns = {k: v for k, v in self.cooldowns.items() if v > now}
-            if interaction.user.id in self.cooldowns:
+            # Opening the panel shouldn't delay the first private selection.
+            cooldown_key = (interaction.user.id, private)
+            if cooldown_key in self.cooldowns:
                 await interaction.followup.send(
                     _("Please wait a few seconds between charts."), ephemeral=True
                 )
                 return
-            self.cooldowns[interaction.user.id] = now + 3
+            self.cooldowns[cooldown_key] = now + 3
             file = await self.file(guild, mode, weeks)
             view = PrivateCharts(self, mode, weeks)
             self.private_views.add(view)

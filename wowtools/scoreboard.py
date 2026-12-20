@@ -980,15 +980,14 @@ class ScoreboardView(discord.ui.LayoutView):
             accent_color=self.accent_color,
         )
         if locked:
-            footer = _("-# Scoreboard locked.")
+            container.add_item(discord.ui.TextDisplay(content=_("-# Scoreboard locked.")))
         else:
-            container.add_item(discord.ui.ActionRow(Statistics.menu()))
             footer = _("-# Last updated <t:{timestamp}:R>.\n-# Updates every 5 minutes.").format(
                 timestamp=int(datetime.now(timezone.utc).timestamp())
             )
-        container.add_item(discord.ui.TextDisplay(content=footer))
+            container.add_item(discord.ui.Section(footer, accessory=Statistics.stats_button()))
         self.add_item(container)
-        # Only the cog's persistent view handles the menu. Avoid registering a
+        # Only the cog's persistent view handles the button. Avoid registering a
         # message-specific callback that would shadow it after a refresh/reload.
         self.stop()
         return self
