@@ -115,7 +115,10 @@ class Chart:
             if name in ("JAHACI RUMENE KADULJE", "JAHAČI RUMENE KADULJE"):
                 name = "JAHAČI"
             suffix = " / MYTHIC+"
-            while len(name) > 1 and self.draw.textlength(name + suffix, font=font(24)) > available * 3:
+            while (
+                len(name) > 1
+                and self.draw.textlength(name + suffix, font=font(24)) > available * 3
+            ):
                 name = name[:-2] + "…"
             label = name + suffix
         self.text(12, 16, label, 10, GOLD, width=available)
@@ -167,7 +170,9 @@ class Chart:
             x = 17 + 51 * i
             self.dot(x, 311, palette[i], 5)
             self.text(x + 9, 311, label, 10, MUTED)
-        legend = _("•  No baseline      *  Current week") if missing_baseline else _("*  Current week")
+        legend = (
+            _("•  No baseline      *  Current week") if missing_baseline else _("*  Current week")
+        )
         self.text(12, 339, legend, 11, MUTED, width=256)
 
     def winners(self):

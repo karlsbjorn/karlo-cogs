@@ -89,7 +89,9 @@ class OnMessage:
                     filename = f"item-tooltip-{index + 1}.png"
                     buffer = cleanup.enter_context(BytesIO(image))
                     attachment = discord.File(
-                        buffer, filename=filename, description=(embed.description or embed.title)[:1024]
+                        buffer,
+                        filename=filename,
+                        description=(embed.description or embed.title)[:1024],
                     )
                     cleanup.callback(attachment.close)
                     files.append(attachment)
@@ -234,7 +236,9 @@ class OnMessage:
                     response.raise_for_status()
                     icon_data = await response.read()
             except (ClientError, asyncio.TimeoutError):
-                log.debug("Could not download item icon for %s", result["data"]["id"], exc_info=True)
+                log.debug(
+                    "Could not download item icon for %s", result["data"]["id"], exc_info=True
+                )
             try:
                 image = await asyncio.to_thread(
                     render_item_tooltip,
@@ -245,7 +249,9 @@ class OnMessage:
                     icon_data,
                 )
             except (OSError, ValueError, TypeError):
-                log.warning("Could not render item tooltip for %s", result["data"]["id"], exc_info=True)
+                log.warning(
+                    "Could not render item tooltip for %s", result["data"]["id"], exc_info=True
+                )
         return embed, image
 
     def generate_description(self, description, obj_type):
@@ -292,7 +298,7 @@ class OnMessage:
             )
         ]
         stats = list(filter(None, stat_lines))
-        lines.extend(separator.join(stats[index:index + 3]) for index in range(0, len(stats), 3))
+        lines.extend(separator.join(stats[index : index + 3]) for index in range(0, len(stats), 3))
         for socket in preview.get("sockets") or []:
             lines.append(
                 socket.get("display_string") or (socket.get("socket_type") or {}).get("name")

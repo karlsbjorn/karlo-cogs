@@ -145,7 +145,9 @@ def render_item_tooltip(title, rarity, item, price, icon_data=None):
     height = max(y - 2, icon_bottom) + padding
     image = Image.new("RGBA", (width, height))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((0, 0, width - 1, height - 1), radius=5, fill="#080810", outline="#55545d")
+    draw.rounded_rectangle(
+        (0, 0, width - 1, height - 1), radius=5, fill="#080810", outline="#55545d"
+    )
     draw.rounded_rectangle((1, 1, width - 2, height - 2), radius=4, outline="#a09fa5")
     draw.rounded_rectangle((3, 3, width - 4, height - 4), radius=2, fill="#10101c")
     if icon:
@@ -174,7 +176,7 @@ def wrap_pixels(text, available_width, font):
                 line = candidate
             while font.getlength(line) > available_width():
                 end = 1
-                while end < len(line) and font.getlength(line[:end + 1]) <= available_width():
+                while end < len(line) and font.getlength(line[: end + 1]) <= available_width():
                     end += 1
                 yield line[:end]
                 line = line[end:]

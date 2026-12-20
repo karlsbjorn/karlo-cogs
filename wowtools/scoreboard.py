@@ -141,7 +141,9 @@ class Scoreboard:
                     name, 20, realm, region, blacklist, image=True, guild=ctx.guild
                 )
                 files, view = await self._image_board(
-                    ctx.guild, rows, await self.get_season_title_cutoff(region),
+                    ctx.guild,
+                    rows,
+                    await self.get_season_title_cutoff(region),
                     await self.bot.get_embed_color(channel),
                 )
             else:
@@ -269,9 +271,7 @@ class Scoreboard:
             timestamp=int(datetime.now(timezone.utc).timestamp())
         )
         cutoff = await self.get_season_title_cutoff(region)
-        desc += _("Score cutoff for the season title was: `{cutoff}`\n").format(
-            cutoff=cutoff
-        )
+        desc += _("Score cutoff for the season title was: `{cutoff}`\n").format(cutoff=cutoff)
 
         if image:
             files, view = await self._image_board(
@@ -966,7 +966,9 @@ class ScoreboardView(discord.ui.LayoutView):
         container = discord.ui.Container(
             discord.ui.TextDisplay(content=self.title),
             discord.ui.TextDisplay(
-                content=_("Score cutoff for season title: `{cutoff}`").format(cutoff=self.score_cutoff)
+                content=_("Score cutoff for season title: `{cutoff}`").format(
+                    cutoff=self.score_cutoff
+                )
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.MediaGallery(
