@@ -75,9 +75,10 @@ def font(size):
 class Chart:
     """Coordinates are in Discord preview pixels, rendered at triple resolution."""
 
-    def __init__(self, season, mode, weeks):
+    def __init__(self, season, mode, weeks, guild_name=None):
         self.s = season
         self.mode = mode
+        self.guild_name = guild_name
         self.weeks = min(weeks or season.week, season.week)
         self.start = season.reset - (self.weeks - 1) * WEEK
         if not weeks:
@@ -106,8 +107,17 @@ class Chart:
         )
 
     def render(self):
-        self.text(12, 16, "MYTHIC+", 10, GOLD)
-        self.text(268, 16, f"{date(self.start)} – {date(self.end)} UTC", 10, MUTED, "r", 190)
+        period = f"{date(self.start)} – {date(self.end)} UTC"
+        available = 256 - 8 - self.draw.textlength(period, font=font(30)) / 3
+        label = "MYTHIC+"
+        if self.guild_name:
+            name = self.guild_name.upper()
+            suffix = " / MYTHIC+"
+            while len(name) > 1 and self.draw.textlength(name + suffix, font=font(24)) > available * 3:
+                name = name[:-2] + "…"
+            label = name + suffix
+        self.text(12, 16, label, 10, GOLD, width=available)
+        self.text(268, 16, period, 10, MUTED, "r", 190)
         self.text(12, 40, titles()[self.mode], 20, width=256)
         self.line([(12, 58), (268, 58)])
         if not self.s.top:
@@ -130,6 +140,7 @@ class Chart:
         palette = (GRID, "#316869", "#3db6a6", "#9ff8ca", GOLD)
         self.text(12, 75, _("Week"), 10, MUTED)
         step = 176 / max(4, self.weeks)
+        missing_baseline = False
         for i in range(self.weeks):
             x = 92 + step * (i + 0.5)
             week = self.s.week - self.weeks + i + 1
@@ -140,6 +151,7 @@ class Chart:
                 y = 96 + j * 21
                 gain = self.s.change(name, self.start + i * WEEK)
                 if gain is None:
+                    missing_baseline = True
                     self.dot(x, y, MUTED, 1)
                     continue
                 color = palette[bisect_left([0, 24.9, 74.9, 149.9], gain)]
@@ -153,7 +165,8 @@ class Chart:
             x = 17 + 51 * i
             self.dot(x, 311, palette[i], 5)
             self.text(x + 9, 311, label, 10, MUTED)
-        self.text(12, 339, _("•  No baseline      *  Current week"), 11, MUTED, width=256)
+        legend = _("•  No baseline      *  Current week") if missing_baseline else _("*  Current week")
+        self.text(12, 339, legend, 11, MUTED, width=256)
 
     def winners(self):
         rows = self.s.winners(self.start)

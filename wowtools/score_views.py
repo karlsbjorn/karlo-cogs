@@ -54,11 +54,12 @@ class Statistics(discord.ui.View):
     async def file(self, guild, mode="heat", weeks=12):
         config = self.cog.config.guild(guild)
         region = await config.region()
+        guild_name = await config.real_guild_name()
         blacklist = set(await config.scoreboard_blacklist())
         if guild.id not in self.rosters:
             # A user can click the button before the first post-restart refresh.
             await self.cog._get_dungeon_scores(
-                await config.real_guild_name(),
+                guild_name,
                 20,
                 await config.realm(),
                 region,
@@ -77,13 +78,14 @@ class Statistics(discord.ui.View):
                 history[name] = points
         season = Season(history, region, now)
         # A reset, day change, roster reorder or new observation invalidates all charts.
-        key = (now // 86400, season.reset, get_locale(), list(history), history)
+        key = (now // 86400, season.reset, get_locale(), guild_name, list(history), history)
         previous, images = self.cache.get(guild.id, (None, {}))
         if key != previous:
             images = {}
             self.cache[guild.id] = (key, images)
         if (mode, weeks) not in images:
-            images[mode, weeks] = await asyncio.to_thread(Chart(season, mode, weeks).render)
+            chart = Chart(season, mode, weeks, guild_name)
+            images[mode, weeks] = await asyncio.to_thread(chart.render)
         return discord.File(io.BytesIO(images[mode, weeks]), filename=f"mythic-{mode}.png")
 
     async def open_chart(self, interaction):
