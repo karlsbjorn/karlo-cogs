@@ -493,7 +493,7 @@ class DiscordStream(discord.ui.LayoutView):
             )
         )
 
-        if not (activity.details or activity.state):
+        if isinstance(activity, discord.Game) or not (activity.details or activity.state):
             container = discord.ui.Container(
                 discord.ui.Section(
                     discord.ui.TextDisplay(
@@ -540,7 +540,7 @@ class DiscordStream(discord.ui.LayoutView):
         self.add_item(container)
         return self
 
-    def get_activity(self) -> discord.Activity:
+    def get_activity(self) -> discord.Activity | discord.Game:
         """
         Get the activity object relevant to the stream.
 
