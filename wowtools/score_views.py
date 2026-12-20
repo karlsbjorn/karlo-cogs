@@ -48,7 +48,7 @@ class Statistics(discord.ui.View):
         return discord.ui.Button(
             custom_id=BUTTON_ID,
             label=_("Extra stats"),
-            style=discord.ButtonStyle.secondary,
+            style=discord.ButtonStyle.primary,
         )
 
     async def file(self, guild, mode="heat", weeks=12):
