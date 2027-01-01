@@ -16,6 +16,11 @@ from tabulate import tabulate
 
 from wowtools.exceptions import InvalidBlizzardAPI
 from wowtools.models import Character
+from wowtools.utils import (
+    RAIDERIO_ERRORS,
+    describe_raiderio_error,
+    raiderio_unavailable_message,
+)
 
 from .score_charts import SEASON_START
 from .score_views import Statistics
@@ -137,13 +142,21 @@ class Scoreboard:
                 name, realm, region, blacklist = await self._get_guild_config(ctx)
                 if not (name and realm and region):
                     raise ValueError(_("Configure the guild name, realm and region first."))
-                rows = await self._get_dungeon_scores(
-                    name, 20, realm, region, blacklist, image=True, guild=ctx.guild
-                )
+                try:
+                    rows = await self._get_dungeon_scores(
+                        name, 20, realm, region, blacklist, image=True, guild=ctx.guild
+                    )
+                    cutoff = await self.get_season_title_cutoff(region)
+                except RAIDERIO_ERRORS as e:
+                    log.error(
+                        f"Raider.IO request failed for guild {ctx.guild.id}: "
+                        f"{describe_raiderio_error(e)}"
+                    )
+                    raise ValueError(raiderio_unavailable_message()) from e
                 files, view = await self._image_board(
                     ctx.guild,
                     rows,
-                    await self.get_season_title_cutoff(region),
+                    cutoff,
                     await self.bot.get_embed_color(channel),
                 )
             else:
@@ -262,15 +275,22 @@ class Scoreboard:
             tabulate_list = await self._get_dungeon_scores(
                 guild_name, max_chars, realm, region, sb_blacklist, image=image, guild=ctx.guild
             )
+            cutoff = await self.get_season_title_cutoff(region)
         except ValueError as e:
             log.error(f"Error getting dungeon scores for {ctx.guild.id}, skipping. Response: {e}")
+            return
+        except RAIDERIO_ERRORS as e:
+            log.error(
+                f"Raider.IO request failed for guild {ctx.guild.id}, scoreboard not locked: "
+                f"{describe_raiderio_error(e)}"
+            )
+            await ctx.send(raiderio_unavailable_message(), ephemeral=True)
             return
 
         # TODO: When dpy2 is out, use discord.utils.format_dt()
         desc = _("Season 1 of Midnight is over.\n").format(
             timestamp=int(datetime.now(timezone.utc).timestamp())
         )
-        cutoff = await self.get_season_title_cutoff(region)
         desc += _("Score cutoff for the season title was: `{cutoff}`\n").format(cutoff=cutoff)
 
         if image:
@@ -356,15 +376,22 @@ class Scoreboard:
                 tabulate_list = await self._get_dungeon_scores(
                     guild_name, max_chars, realm, region, sb_blacklist, image=image, guild=guild
                 )
+                cutoff = await self.get_season_title_cutoff(region)
             except ValueError as e:
                 log.error(f"Error getting dungeon scores for {guild.id}, skipping. Response: {e}")
+                continue
+            except RAIDERIO_ERRORS as e:
+                log.error(
+                    f"Raider.IO request failed for guild {guild.id}, skipping: "
+                    f"{describe_raiderio_error(e)}"
+                )
                 continue
 
             # TODO: When dpy2 is out, use discord.utils.format_dt()
             desc = _("Last updated <t:{timestamp}:R>\n").format(
                 timestamp=int(datetime.now(timezone.utc).timestamp())
             )
-            if cutoff := await self.get_season_title_cutoff(region):
+            if cutoff:
                 desc += _("Score cutoff for season title: `{cutoff}`\n").format(cutoff=cutoff)
 
             embed = discord.Embed(
@@ -561,9 +588,16 @@ class Scoreboard:
         )
         embed.set_author(name=ctx.guild.name, icon_url=ctx.guild.icon.url)
 
-        tabulate_list = await self._get_dungeon_scores(
-            guild_name, max_chars, realm, region, sb_blacklist, image, guild=ctx.guild
-        )
+        try:
+            tabulate_list = await self._get_dungeon_scores(
+                guild_name, max_chars, realm, region, sb_blacklist, image, guild=ctx.guild
+            )
+        except RAIDERIO_ERRORS as e:
+            log.error(
+                f"Raider.IO request failed for guild {ctx.guild.id}: {describe_raiderio_error(e)}"
+            )
+            # The commands show this text to the user
+            raise ValueError(raiderio_unavailable_message()) from e
 
         if image:
             img_file = await self._generate_scoreboard_image(

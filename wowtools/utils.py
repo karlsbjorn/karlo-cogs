@@ -1,3 +1,6 @@
+import asyncio
+
+from aiohttp import ClientError
 from discord import app_commands
 from redbot.core.i18n import Translator
 from redbot.core.utils.chat_formatting import humanize_number
@@ -5,6 +8,18 @@ from redbot.core.utils.chat_formatting import humanize_number
 from .autocomplete import REALMS
 
 _ = Translator("WoWTools", __file__)
+
+RAIDERIO_ERRORS = (ClientError, asyncio.TimeoutError)
+
+
+def describe_raiderio_error(error: Exception) -> str:
+    """Describe a failed request without the error's text, which can contain the API key."""
+    status = getattr(error, "status", None)
+    return f"{type(error).__name__} (HTTP {status})" if status else type(error).__name__
+
+
+def raiderio_unavailable_message() -> str:
+    return _("Couldn't get data from Raider.IO right now. Please try again later.")
 
 
 # async def get_api_client(bot: Red, region: str) -> WowApi:
