@@ -17,6 +17,7 @@ from aiowowapi import WowApi
 from wowtools.user_installable.cvardocs import CVar, CVarDocs
 
 from .auctionhouse import AuctionHouse
+from .crafters import Crafters, Recipe
 from .exceptions import InvalidBlizzardAPI
 from .guildmanage import GuildManage
 from .on_message import OnMessage
@@ -41,6 +42,7 @@ class WoWTools(
     GuildManage,
     AuctionHouse,
     Scoreboard,
+    Crafters,
     OnMessage,
     CVarDocs,
     UserInstallableAuctionHouse,
@@ -62,6 +64,8 @@ class WoWTools(
             },
             "assistant_cog_integration": False,
             "status_guild": [],
+            "crafter_recipes": {},
+            "crafter_gear": {},
         }
         default_guild = {
             "region": None,
@@ -82,6 +86,8 @@ class WoWTools(
             "on_message": False,
             "countdown_channel": None,
             "scoreboard_chart_score_cache": {},  # {'charname': {timestamp: score}}
+            "crafters_enabled": False,
+            "crafters": {},
         }
         default_user = {
             "wow_character_name": None,
@@ -92,6 +98,10 @@ class WoWTools(
         self.config.register_guild(**default_guild)
         self.config.register_user(**default_user)
         self.limiter = AsyncLimiter(100, time_period=1)
+        # Keeps the long crafter scans slow. Their requests count towards the limit above too.
+        self.crafter_limiter = AsyncLimiter(5, time_period=1)
+        self.crafter_recipes: list[Recipe] = []
+        self.crafter_attempts: dict[str | int, float] = {}
         self.session = aiohttp.ClientSession(headers={"User-Agent": "Red-DiscordBot/WoWToolsCog"})
         self.raiderio_api: RaiderIO | None = None
         self.blizzard: dict[str, WowApi] = {}
@@ -125,6 +135,7 @@ class WoWTools(
         self.raiderio_api = RaiderIO(api_key=raiderio_api_key.get("api_key"))
         await self.create_bnet_objs()
         self.bot.add_view(self.statistics)
+        await self.load_crafter_recipes()
         # These use the API clients, so they can't start before the clients exist.
         self.update_dungeon_scoreboard.start()
         log.info("Dungeon scoreboard updater started.")
@@ -134,6 +145,8 @@ class WoWTools(
         log.info("Bot status updater started.")
         self.guild_log.start()
         log.info("Guild log updater started.")
+        self.update_crafters.start()
+        log.info("Crafter updater started.")
 
     async def create_bnet_objs(self):
         """Create the Blizzard API clients, replacing any existing ones.
@@ -505,6 +518,7 @@ class WoWTools(
         if service_name != "blizzard":
             return
         await self.create_bnet_objs()
+        self.crafter_attempts.clear()
 
     async def cog_unload(self):
         self.bot.loop.create_task(self.session.close())
@@ -513,6 +527,7 @@ class WoWTools(
         self.guild_log.cancel()
         self.update_countdown_channels.cancel()
         self.update_bot_status.cancel()
+        self.update_crafters.cancel()
         log.info("All tasks cancelled.")
         await self._blizzard_connections.aclose()
         if self.raiderio_api:
