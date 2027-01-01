@@ -8,7 +8,7 @@
         "tabulate",
         "aiolimiter",
         "Pillow>=10.1",
-        "aiowowapi==2.1.5",
+        "git+https://github.com/karlsbjorn/aiowowapi@main",
         "raiderio-async",
         "dictdiffer",
         "rapidfuzz",
