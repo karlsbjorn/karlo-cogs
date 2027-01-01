@@ -7,6 +7,7 @@ from discord import app_commands
 from redbot.core import commands
 from redbot.core.i18n import Translator, set_contextual_locales_from_guild
 
+from wowtools.exceptions import InvalidBlizzardAPI
 from wowtools.utils import get_realms
 
 _ = Translator("WoWTools", __file__)
@@ -29,11 +30,8 @@ class PvP:
         else:
             region = await self.config.guild(ctx.guild).region()
         try:
-            api_client = self.blizzard.get(region)
-        except Exception as e:
-            await ctx.send(_("Command failed successfully. {e}").format(e=e))
-            return
-        if not api_client:
+            api_client = self.get_blizzard_client(region)
+        except InvalidBlizzardAPI:
             await ctx.send(
                 _(
                     "The Blizzard API is not properly set up.\n"
@@ -51,64 +49,63 @@ class PvP:
         tri_rating = "0"
 
         await ctx.defer()
-        async with api_client:
-            wow_client = api_client.Retail
-            try:
-                await self.limiter.acquire()
-                profile = await wow_client.Profile.get_character_profile_summary(
-                    character_name=character, realm_slug=realm
-                )
-            except ClientResponseError:
-                await ctx.send(
-                    _('Character "{character_name}" not found.').format(character_name=character)
-                )
-                return
-
+        wow_client = api_client.Retail
+        try:
             await self.limiter.acquire()
-            achievements = await wow_client.Profile.get_character_achievements_summary(
+            profile = await wow_client.Profile.get_character_profile_summary(
                 character_name=character, realm_slug=realm
             )
-
-            await self.limiter.acquire()
-            media = await wow_client.Profile.get_character_media_summary(
-                character_name=character, realm_slug=realm
+        except ClientResponseError:
+            await ctx.send(
+                _('Character "{character_name}" not found.').format(character_name=character)
             )
+            return
 
-            try:
-                await self.limiter.acquire()
-                rbg_statistics = await wow_client.Profile.get_character_pvp_bracket_statistics(
-                    character_name=character,
-                    realm_slug=realm,
-                    pvp_bracket="rbg",
-                )
-            except ClientResponseError:
-                rbg_statistics = {}
-            try:
-                await self.limiter.acquire()
-                duo_statistics = await wow_client.Profile.get_character_pvp_bracket_statistics(
-                    character_name=character,
-                    realm_slug=realm,
-                    pvp_bracket="2v2",
-                )
-            except ClientResponseError:
-                duo_statistics = {}
-            try:
-                await self.limiter.acquire()
-                tri_statistics = await wow_client.Profile.get_character_pvp_bracket_statistics(
-                    character_name=character,
-                    realm_slug=realm,
-                    pvp_bracket="3v3",
-                )
-            except ClientResponseError:
-                tri_statistics = {}
-            try:
-                await self.limiter.acquire()
-                shuffle_rating = await self.get_shuffle_rating(wow_client, profile)
-                await self.limiter.acquire()
-                shuffle_rank = await self.get_shuffle_rank(wow_client, profile)
-            except ClientResponseError:
-                shuffle_rating = None
-                shuffle_rank = None
+        await self.limiter.acquire()
+        achievements = await wow_client.Profile.get_character_achievements_summary(
+            character_name=character, realm_slug=realm
+        )
+
+        await self.limiter.acquire()
+        media = await wow_client.Profile.get_character_media_summary(
+            character_name=character, realm_slug=realm
+        )
+
+        try:
+            await self.limiter.acquire()
+            rbg_statistics = await wow_client.Profile.get_character_pvp_bracket_statistics(
+                character_name=character,
+                realm_slug=realm,
+                pvp_bracket="rbg",
+            )
+        except ClientResponseError:
+            rbg_statistics = {}
+        try:
+            await self.limiter.acquire()
+            duo_statistics = await wow_client.Profile.get_character_pvp_bracket_statistics(
+                character_name=character,
+                realm_slug=realm,
+                pvp_bracket="2v2",
+            )
+        except ClientResponseError:
+            duo_statistics = {}
+        try:
+            await self.limiter.acquire()
+            tri_statistics = await wow_client.Profile.get_character_pvp_bracket_statistics(
+                character_name=character,
+                realm_slug=realm,
+                pvp_bracket="3v3",
+            )
+        except ClientResponseError:
+            tri_statistics = {}
+        try:
+            await self.limiter.acquire()
+            shuffle_rating = await self.get_shuffle_rating(wow_client, profile)
+            await self.limiter.acquire()
+            shuffle_rank = await self.get_shuffle_rank(wow_client, profile)
+        except ClientResponseError:
+            shuffle_rating = None
+            shuffle_rank = None
 
         if "name" not in profile:
             await ctx.send(_("That character or realm does not exist."))

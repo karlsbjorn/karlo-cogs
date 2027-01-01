@@ -14,7 +14,6 @@ from redbot.core.i18n import Translator, set_contextual_locales_from_guild
 from redbot.core.utils.chat_formatting import box, humanize_list, humanize_number
 from tabulate import tabulate
 
-from wowtools.exceptions import InvalidBlizzardAPI
 from wowtools.models import Character
 from wowtools.utils import (
     RAIDERIO_ERRORS,
@@ -817,78 +816,71 @@ class Scoreboard:
         region: str,
         sb_blacklist: List[str],
     ) -> list:
-        try:
-            api_client = self.blizzard.get(region)
-        except Exception as e:
-            await ctx.send(_("Command failed successfully. {e}").format(e=e))
-            return []
-        if not api_client:
-            raise InvalidBlizzardAPI
+        api_client = self.get_blizzard_client(region)
         guild_name = guild_name.replace(" ", "-").lower()
 
         max_level = 80
-        async with api_client as client:
-            wow_client = client.Retail
-            # await self.limiter.acquire()
-            current_season: int = (await wow_client.GameData.get_pvp_seasons_index())[
-                "current_season"
-            ]["id"]
+        wow_client = api_client.Retail
+        # await self.limiter.acquire()
+        current_season: int = (await wow_client.GameData.get_pvp_seasons_index())[
+            "current_season"
+        ]["id"]
 
-            # await self.limiter.acquire()
+        # await self.limiter.acquire()
+        try:
+            guild_roster = await wow_client.Profile.get_guild_roster(
+                name_slug=guild_name, realm_slug=realm
+            )
+        except ClientResponseError:
+            await ctx.send(_("Guild not found."))
+            return []
+
+        roster = {"rbg": {}, "2v2": {}, "3v3": {}}
+
+        for member in guild_roster["members"]:
+            character_name = member["character"]["name"].lower()
+            if character_name in sb_blacklist:
+                continue
+            if member["character"]["level"] < max_level:
+                continue
+
+            log.debug(f"Getting PvP data for {character_name}")
             try:
-                guild_roster = await wow_client.Profile.get_guild_roster(
-                    name_slug=guild_name, realm_slug=realm
+                (
+                    rbg_statistics,
+                    duo_statistics,
+                    tri_statistics,
+                ) = await api_client.multi_request(
+                    [
+                        wow_client.Profile.get_character_pvp_bracket_statistics(
+                            character_name=character_name,
+                            realm_slug=realm,
+                            pvp_bracket="rbg",
+                        ),
+                        wow_client.Profile.get_character_pvp_bracket_statistics(
+                            character_name=character_name,
+                            realm_slug=realm,
+                            pvp_bracket="2v2",
+                        ),
+                        wow_client.Profile.get_character_pvp_bracket_statistics(
+                            character_name=character_name,
+                            realm_slug=realm,
+                            pvp_bracket="3v3",
+                        ),
+                    ]
                 )
             except ClientResponseError:
-                await ctx.send(_("Guild not found."))
-                return []
+                continue
 
-            roster = {"rbg": {}, "2v2": {}, "3v3": {}}
-
-            for member in guild_roster["members"]:
-                character_name = member["character"]["name"].lower()
-                if character_name in sb_blacklist:
-                    continue
-                if member["character"]["level"] < max_level:
-                    continue
-
-                log.debug(f"Getting PvP data for {character_name}")
-                try:
-                    (
-                        rbg_statistics,
-                        duo_statistics,
-                        tri_statistics,
-                    ) = await client.multi_request(
-                        [
-                            wow_client.Profile.get_character_pvp_bracket_statistics(
-                                character_name=character_name,
-                                realm_slug=realm,
-                                pvp_bracket="rbg",
-                            ),
-                            wow_client.Profile.get_character_pvp_bracket_statistics(
-                                character_name=character_name,
-                                realm_slug=realm,
-                                pvp_bracket="2v2",
-                            ),
-                            wow_client.Profile.get_character_pvp_bracket_statistics(
-                                character_name=character_name,
-                                realm_slug=realm,
-                                pvp_bracket="3v3",
-                            ),
-                        ]
-                    )
-                except ClientResponseError:
-                    continue
-
-                if "rating" in rbg_statistics and rbg_statistics["season"]["id"] == current_season:
-                    roster["rbg"][character_name] = rbg_statistics["rating"]
-                    log.debug(f"{character_name} has RBG rating {rbg_statistics['rating']}")
-                if "rating" in duo_statistics and duo_statistics["season"]["id"] == current_season:
-                    roster["2v2"][character_name] = duo_statistics["rating"]
-                    log.debug(f"{character_name} has 2v2 rating {duo_statistics['rating']}")
-                if "rating" in tri_statistics and tri_statistics["season"]["id"] == current_season:
-                    roster["3v3"][character_name] = tri_statistics["rating"]
-                    log.debug(f"{character_name} has 3v3 rating {tri_statistics['rating']}")
+            if "rating" in rbg_statistics and rbg_statistics["season"]["id"] == current_season:
+                roster["rbg"][character_name] = rbg_statistics["rating"]
+                log.debug(f"{character_name} has RBG rating {rbg_statistics['rating']}")
+            if "rating" in duo_statistics and duo_statistics["season"]["id"] == current_season:
+                roster["2v2"][character_name] = duo_statistics["rating"]
+                log.debug(f"{character_name} has 2v2 rating {duo_statistics['rating']}")
+            if "rating" in tri_statistics and tri_statistics["season"]["id"] == current_season:
+                roster["3v3"][character_name] = tri_statistics["rating"]
+                log.debug(f"{character_name} has 3v3 rating {tri_statistics['rating']}")
 
         roster["rbg"] = dict(sorted(roster["rbg"].items(), key=lambda i: i[1], reverse=True))
         roster["2v2"] = dict(sorted(roster["2v2"].items(), key=lambda i: i[1], reverse=True))

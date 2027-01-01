@@ -137,9 +137,7 @@ class OnMessage:
     async def get_embeds(
         self, search_strings: List[str]
     ) -> List[tuple[discord.Embed, Optional[bytes]]]:
-        api_client = self.blizzard.get("us")
-        if not api_client:
-            raise InvalidBlizzardAPI
+        api_client = self.get_blizzard_client("us")
 
         embeds = []
         for search_string in search_strings[:5]:
@@ -148,28 +146,27 @@ class OnMessage:
         return embeds
 
     async def search_for_string(self, api_client, embeds, search_string):
-        async with api_client:
-            search_params = {
-                "name.en_US": search_string,
-                "orderby": "id",
-                "_page": 1,
-                "_pageSize": 1000,
-            }
-            search_methods = [  # Currently only 1 method, but this is for future expansion
-                [
-                    api_client.Retail.GameData.get_spell_search,
-                    api_client.Retail.GameData.get_spell_media,
-                    api_client.Retail.GameData.get_spell,
-                    "spell",
-                ],
-                [
-                    api_client.Retail.GameData.get_item_search,
-                    api_client.Retail.GameData.get_item_media,
-                    api_client.Retail.GameData.get_item,
-                    "item",
-                ],
-            ]
-            await self.start_searching(embeds, search_methods, search_params, search_string)
+        search_params = {
+            "name.en_US": search_string,
+            "orderby": "id",
+            "_page": 1,
+            "_pageSize": 1000,
+        }
+        search_methods = [  # Currently only 1 method, but this is for future expansion
+            [
+                api_client.Retail.GameData.get_spell_search,
+                api_client.Retail.GameData.get_spell_media,
+                api_client.Retail.GameData.get_spell,
+                "spell",
+            ],
+            [
+                api_client.Retail.GameData.get_item_search,
+                api_client.Retail.GameData.get_item_media,
+                api_client.Retail.GameData.get_item,
+                "item",
+            ],
+        ]
+        await self.start_searching(embeds, search_methods, search_params, search_string)
 
     async def start_searching(self, embeds, search_methods, search_params, search_string):
         for method in search_methods:
