@@ -89,16 +89,10 @@ class WoWTools(
         self.config.register_user(**default_user)
         self.limiter = AsyncLimiter(100, time_period=1)
         self.session = aiohttp.ClientSession(headers={"User-Agent": "Red-DiscordBot/WoWToolsCog"})
-        self.raiderio_api = RaiderIO()
+        self.raiderio_api: RaiderIO | None = None
         self.blizzard: dict[str, WowApi] = {}
         self.cvar_cache: list[CVar] = []
         self.roster_cache: dict[int, dict] = {}
-        self.update_dungeon_scoreboard.start()
-        log.info("Dungeon scoreboard updater started.")
-        self.update_countdown_channels.start()
-        log.info("Countdown channel updater started.")
-        self.update_bot_status.start()
-        log.info("Bot status updater started.")
 
         self.current_raid = "the-venomous-abyss"
 
@@ -124,6 +118,13 @@ class WoWTools(
         raiderio_api_key = await self.bot.get_shared_api_tokens("raiderio")
         self.raiderio_api = RaiderIO(api_key=raiderio_api_key.get("api_key"))
         await self.create_bnet_objs()
+        # These use the API clients, so they can't start before the clients exist.
+        self.update_dungeon_scoreboard.start()
+        log.info("Dungeon scoreboard updater started.")
+        self.update_countdown_channels.start()
+        log.info("Countdown channel updater started.")
+        self.update_bot_status.start()
+        log.info("Bot status updater started.")
         self.guild_log.start()
         log.info("Guild log updater started.")
 
@@ -481,6 +482,8 @@ class WoWTools(
         self.update_countdown_channels.cancel()
         self.update_bot_status.cancel()
         log.info("All tasks cancelled.")
+        if self.raiderio_api:
+            await self.raiderio_api.session.close()
 
     async def red_delete_data_for_user(
         self,
