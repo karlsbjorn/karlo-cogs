@@ -1,5 +1,6 @@
 import datetime
 import logging
+from contextlib import AsyncExitStack
 from typing import Literal, Mapping, Optional
 
 import aiohttp
@@ -16,6 +17,7 @@ from aiowowapi import WowApi
 from wowtools.user_installable.cvardocs import CVar, CVarDocs
 
 from .auctionhouse import AuctionHouse
+from .exceptions import InvalidBlizzardAPI
 from .guildmanage import GuildManage
 from .on_message import OnMessage
 from .pvp import PvP
@@ -91,6 +93,7 @@ class WoWTools(
         self.session = aiohttp.ClientSession(headers={"User-Agent": "Red-DiscordBot/WoWToolsCog"})
         self.raiderio_api: RaiderIO | None = None
         self.blizzard: dict[str, WowApi] = {}
+        self._blizzard_connections = AsyncExitStack()
         self.cvar_cache: list[CVar] = []
         self.roster_cache: dict[int, dict] = {}
 
@@ -129,14 +132,38 @@ class WoWTools(
         log.info("Guild log updater started.")
 
     async def create_bnet_objs(self):
+        """Create the Blizzard API clients, replacing any existing ones.
+
+        Everything that uses a region shares its client, so the connections stay open until
+        the keys change or the cog unloads. Don't use the clients with `async with`: leaving
+        the block closes the connection for everyone else.
+        """
         blizzard_api = await self.bot.get_shared_api_tokens("blizzard")
         cid = blizzard_api.get("client_id")
         secret = blizzard_api.get("client_secret")
-        if not cid or not secret:
-            return
-        self.blizzard["eu"] = WowApi(client_id=cid, client_secret=secret, client_region="eu")
-        self.blizzard["us"] = WowApi(client_id=cid, client_secret=secret, client_region="us")
-        self.blizzard["kr"] = WowApi(client_id=cid, client_secret=secret, client_region="kr")
+
+        clients: dict[str, WowApi] = {}
+        connections = AsyncExitStack()
+        if cid and secret:
+            for region in ("eu", "us", "kr"):
+                clients[region] = await connections.enter_async_context(
+                    WowApi(client_id=cid, client_secret=secret, client_region=region)
+                )
+
+        old_connections = self._blizzard_connections
+        self.blizzard = clients
+        self._blizzard_connections = connections
+        await old_connections.aclose()
+
+    def get_blizzard_client(self, region: str) -> WowApi:
+        """Get the shared Blizzard API client for a region.
+
+        :raises InvalidBlizzardAPI: If there is no client for the region.
+        """
+        client = self.blizzard.get(region)
+        if client is None:
+            raise InvalidBlizzardAPI
+        return client
 
     @commands.group()
     async def wowset(self, ctx):
@@ -482,6 +509,7 @@ class WoWTools(
         self.update_countdown_channels.cancel()
         self.update_bot_status.cancel()
         log.info("All tasks cancelled.")
+        await self._blizzard_connections.aclose()
         if self.raiderio_api:
             await self.raiderio_api.session.close()
 

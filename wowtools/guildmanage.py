@@ -123,13 +123,10 @@ class GuildManage:
         realm: str = await self.config.guild(guild).gmanage_realm()
         realm = realm.lower()
 
-        if not self.blizzard.get(region):
-            raise InvalidBlizzardAPI
-        async with self.blizzard.get(region) as wow_client:
-            wow_client = wow_client.Retail
-            guild_roster = await wow_client.Profile.get_guild_roster(
-                name_slug=wow_guild_name, realm_slug=realm
-            )
+        wow_client = self.get_blizzard_client(region).Retail
+        guild_roster = await wow_client.Profile.get_guild_roster(
+            name_slug=wow_guild_name, realm_slug=realm
+        )
 
         roster: dict[str, int] = {
             f"{member['character']['name']}:{member['character']['realm']['slug']}": member["rank"]

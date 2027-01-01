@@ -5,6 +5,7 @@ from discord import app_commands
 from redbot.core import commands
 from redbot.core.i18n import Translator, set_contextual_locales_from_guild
 
+from .exceptions import InvalidBlizzardAPI
 from .utils import format_to_gold
 
 _ = Translator("WoWTools", __file__)
@@ -32,11 +33,8 @@ class Token:
             )
             return
         try:
-            api_client = self.blizzard.get(region)
-        except Exception as e:
-            await ctx.send(_("Command failed successfully. {e}").format(e=e))
-            return
-        if not api_client:
+            wow_client = self.get_blizzard_client(region).Retail
+        except InvalidBlizzardAPI:
             await ctx.send(
                 _(
                     "The Blizzard API is not properly set up.\n"
@@ -48,10 +46,8 @@ class Token:
             return
 
         await ctx.defer()
-        async with api_client as wow_client:
-            wow_client = wow_client.Retail
-            await self.limiter.acquire()
-            wow_token = await wow_client.GameData.get_wow_token_index()
+        await self.limiter.acquire()
+        wow_token = await wow_client.GameData.get_wow_token_index()
         token_price = wow_token["price"]
 
         gold_emotes = await self.config.emotes()
@@ -82,16 +78,11 @@ class Token:
         await ctx.defer()
         for region in VALID_REGIONS:
             try:
-                api_client = self.blizzard.get(region)
-            except Exception as e:
-                await ctx.send(_("Command failed successfully. {e}").format(e=e))
-                return
-            if not api_client:
+                wow_client = self.get_blizzard_client(region).Retail
+            except InvalidBlizzardAPI:
                 continue
-            async with api_client as wow_client:
-                wow_client = wow_client.Retail
-                await self.limiter.acquire()
-                wow_token = await wow_client.GameData.get_wow_token_index()
+            await self.limiter.acquire()
+            wow_token = await wow_client.GameData.get_wow_token_index()
 
             token_price = str(wow_token["price"])
             gold_emotes = await self.config.emotes()
