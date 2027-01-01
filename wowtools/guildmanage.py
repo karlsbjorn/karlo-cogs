@@ -110,12 +110,12 @@ class GuildManage:
         except Exception as e:
             await ctx.send(_("Command failed successfully. {e}").format(e=e))
 
-    async def get_guild_roster(self, guild: discord.Guild) -> dict[str, int]:
+    async def fetch_guild_roster(self, guild: discord.Guild) -> list[dict]:
         """
-        Get guild roster from Blizzard's API.
+        Get guild members from Blizzard's API.
 
         :param guild:
-        :return: dict containing guild members and their rank
+        :return: list of guild members as returned by the API
         """
         wow_guild_name: str = await self.config.guild(guild).gmanage_guild()
         wow_guild_name = wow_guild_name.lower()
@@ -128,12 +128,53 @@ class GuildManage:
             name_slug=wow_guild_name, realm_slug=realm
         )
 
+        return guild_roster["members"]
+
+    async def get_guild_roster(self, guild: discord.Guild) -> dict[str, int]:
+        """
+        Get guild roster from Blizzard's API.
+
+        :param guild:
+        :return: dict containing guild members and their rank
+        """
         roster: dict[str, int] = {
             f"{member['character']['name']}:{member['character']['realm']['slug']}": member["rank"]
             + 1
-            for member in guild_roster["members"]
+            for member in await self.fetch_guild_roster(guild)
         }
         return roster
+
+    @gmset.command(name="crafters")
+    @commands.guild_only()
+    async def gmset_crafters(self, ctx: commands.Context):
+        """Toggle the `/crafters` command.
+
+        While it's on, the bot checks once a day which gear the in-game guild's members can craft. Turning it off deletes that data.
+        """
+        config = self.config.guild(ctx.guild)
+        if await config.crafters_enabled():
+            await config.crafters_enabled.set(False)
+            await config.crafters.clear()
+            await ctx.send(_("The crafter search is off and its data is deleted."))
+            return
+
+        if not await self.get_crafter_source(ctx.guild):
+            await ctx.send(
+                _(
+                    "Set your guild with `{prefix}gmset guild_name` and "
+                    "`{prefix}gmset guild_realm`, and the region with "
+                    "`{prefix}serverset region` first."
+                ).format(prefix=ctx.clean_prefix)
+            )
+            return
+        self.crafter_attempts.pop(ctx.guild.id, None)
+        await config.crafters_enabled.set(True)
+        await ctx.send(
+            _(
+                "The crafter search is on. Collecting the guild's recipes starts within a minute "
+                "and can take several minutes. After that, use `/crafters`."
+            )
+        )
 
     @gmset.command()
     @commands.guild_only()
