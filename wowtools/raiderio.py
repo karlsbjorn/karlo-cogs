@@ -9,6 +9,12 @@ from redbot.core import commands
 from redbot.core.i18n import Translator, set_contextual_locales_from_guild
 from redbot.core.utils.views import _ACCEPTABLE_PAGE_TYPES, SimpleMenu
 
+from wowtools.utils import (
+    RAIDERIO_ERRORS,
+    describe_raiderio_error,
+    raiderio_unavailable_message,
+)
+
 log = logging.getLogger("red.karlo-cogs.wowtools")
 _ = Translator("WoWTools", __file__)
 
@@ -58,19 +64,26 @@ class Raiderio:
         region = region.lower()
         if ctx.interaction:
             await ctx.defer()
-        profile_data = await self.raiderio_api.get_character_profile(
-            region,
-            realm,
-            character,
-            fields=[
-                "mythic_plus_scores_by_season:current",
-                "raid_progression",
-                "gear",
-                "mythic_plus_best_runs",
-                "talents",
-                "guild",
-            ],
-        )
+        try:
+            profile_data = await self.raiderio_api.get_character_profile(
+                region,
+                realm,
+                character,
+                fields=[
+                    "mythic_plus_scores_by_season:current",
+                    "raid_progression",
+                    "gear",
+                    "mythic_plus_best_runs",
+                    "talents",
+                    "guild",
+                ],
+            )
+        except RAIDERIO_ERRORS as e:
+            log.warning(
+                f"Raider.IO character profile request failed: {describe_raiderio_error(e)}"
+            )
+            await ctx.send(raiderio_unavailable_message())
+            return
 
         try:
             char_name = profile_data["name"]
@@ -266,12 +279,17 @@ class Raiderio:
         guild = guild.title()
 
         await ctx.defer()
-        profile_data = await self.raiderio_api.get_guild_profile(
-            region,
-            realm,
-            guild,
-            fields=["raid_rankings", "raid_progression"],
-        )
+        try:
+            profile_data = await self.raiderio_api.get_guild_profile(
+                region,
+                realm,
+                guild,
+                fields=["raid_rankings", "raid_progression"],
+            )
+        except RAIDERIO_ERRORS as e:
+            log.warning(f"Raider.IO guild profile request failed: {describe_raiderio_error(e)}")
+            await ctx.send(raiderio_unavailable_message())
+            return
 
         try:
             guild_name: str = profile_data["name"]
@@ -335,7 +353,12 @@ class Raiderio:
             await set_contextual_locales_from_guild(self.bot, ctx.guild)
 
         await ctx.defer()
-        affixes = await self.raiderio_api.get_mythic_plus_affixes(region)
+        try:
+            affixes = await self.raiderio_api.get_mythic_plus_affixes(region)
+        except RAIDERIO_ERRORS as e:
+            log.warning(f"Raider.IO affixes request failed: {describe_raiderio_error(e)}")
+            await ctx.send(raiderio_unavailable_message())
+            return
         affixes = affixes["affix_details"]
 
         msg = ""

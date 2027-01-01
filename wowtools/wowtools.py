@@ -24,6 +24,7 @@ from .scoreboard import Scoreboard
 from .token import Token
 from .user_installable.auctionhouse import UserInstallableAuctionHouse
 from .user_installable.raiderio import UserInstallableRaiderio
+from .utils import RAIDERIO_ERRORS, describe_raiderio_error
 
 log = logging.getLogger("red.karlo-cogs.wowtools")
 _ = Translator("WoWTools", __file__)
@@ -440,12 +441,16 @@ class WoWTools(
         except ValueError:
             return False
 
-        guild_data = await self.raiderio_api.get_guild_profile(
-            region,
-            realm,
-            guild,
-            fields=["raid_progression"],
-        )
+        try:
+            guild_data = await self.raiderio_api.get_guild_profile(
+                region,
+                realm,
+                guild,
+                fields=["raid_progression"],
+            )
+        except RAIDERIO_ERRORS as e:
+            log.warning(f"Raider.IO bot status request failed: {describe_raiderio_error(e)}")
+            return False
         try:
             guild: str = guild_data["name"]
             progress: str = guild_data["raid_progression"][self.current_raid]["summary"]

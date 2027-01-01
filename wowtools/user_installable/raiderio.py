@@ -1,3 +1,4 @@
+import logging
 from typing import List
 
 import discord
@@ -7,8 +8,14 @@ from redbot.core.commands import Context
 from redbot.core.i18n import Translator
 
 from wowtools.raiderio import ProfileMenu, Raiderio
-from wowtools.utils import get_realms
+from wowtools.utils import (
+    RAIDERIO_ERRORS,
+    describe_raiderio_error,
+    get_realms,
+    raiderio_unavailable_message,
+)
 
+log = logging.getLogger("red.karlo-cogs.wowtools")
 _ = Translator("WoWTools", __file__)
 
 
@@ -39,19 +46,26 @@ class UserInstallableRaiderio:
         )
         region = region.lower()
         await interaction.response.defer()
-        profile_data = await self.raiderio_api.get_character_profile(  # type: ignore
-            region,
-            realm,
-            character,
-            fields=[
-                "mythic_plus_scores_by_season:current",
-                "raid_progression",
-                "gear",
-                "mythic_plus_best_runs",
-                "talents",
-                "guild",
-            ],
-        )
+        try:
+            profile_data = await self.raiderio_api.get_character_profile(  # type: ignore
+                region,
+                realm,
+                character,
+                fields=[
+                    "mythic_plus_scores_by_season:current",
+                    "raid_progression",
+                    "gear",
+                    "mythic_plus_best_runs",
+                    "talents",
+                    "guild",
+                ],
+            )
+        except RAIDERIO_ERRORS as e:
+            log.warning(
+                f"Raider.IO character profile request failed: {describe_raiderio_error(e)}"
+            )
+            await interaction.followup.send(raiderio_unavailable_message())
+            return
 
         try:
             char_name = profile_data["name"]
