@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -49,6 +50,8 @@ LEVEL_RANGE = 10
 MAX_CHOICES = 25
 MAX_CRAFTERS = 25
 MAX_DISCORD_MATCHES = 2
+# What people put between their characters' names on Discord
+NAME_SEPARATORS = re.compile(r"[/\\|,&()\[\]]")
 MAX_LIST_LENGTH = 3500  # Discord allows 4000 characters in all of a message's text
 
 
@@ -109,17 +112,42 @@ def search_recipes(recipes: list[Recipe], query: str) -> list[Recipe]:
     return [recipes[index] for __, __, index in similar]
 
 
-def find_discord_members(guild: discord.Guild, names: Iterable[str]) -> dict[str, list]:
-    """Find the members whose nickname, display name or username is exactly one of the names."""
-    matches = {name.casefold(): [] for name in names}
+def normalize_realm(realm: str) -> str:
+    """Make a realm's name and its slug comparable."""
+    return "".join(character for character in realm.casefold() if character.isalnum())
+
+
+def get_character_names(text: str) -> set[tuple[str, str]]:
+    """Get the characters someone could mean by a name like `Anna (Bob-Silvermoon)`.
+
+    The realm is empty for those that don't have one.
+    """
+    characters = set()
+    for part in NAME_SEPARATORS.split(text):
+        name, __, realm = part.partition("-")
+        characters.add((name.strip().casefold(), normalize_realm(realm)))
+    return characters
+
+
+def find_discord_members(
+    guild: discord.Guild, characters: Iterable[tuple[str, str]]
+) -> dict[tuple[str, str], list[discord.Member]]:
+    """Find the members who have a character in their nickname, display name or username."""
+    matches = {character: [] for character in characters}
+    wanted = defaultdict(set)
+    for name, realm in matches:
+        wanted[name.casefold(), ""].add((name, realm))
+        wanted[name.casefold(), normalize_realm(realm)].add((name, realm))
+
     for member in guild.members:
         if member.bot:
             continue
-        for name in {
-            name.casefold() for name in (member.nick, member.global_name, member.name) if name
-        }:
-            if name in matches:
-                matches[name].append(member)
+        found = set()
+        for text in filter(None, (member.nick, member.global_name, member.name)):
+            for character in get_character_names(text):
+                found |= wanted.get(character, set())
+        for character in found:
+            matches[character].append(member)
     return matches
 
 
@@ -540,7 +568,7 @@ class CraftersView(discord.ui.LayoutView):
         crafters: list[tuple[str, str]], guild_realm: str, guild: discord.Guild
     ) -> str:
         shown = crafters[:MAX_CRAFTERS]
-        discord_members = find_discord_members(guild, (name for name, __ in shown))
+        discord_members = find_discord_members(guild, shown)
         lines = []
         for name, realm in shown:
             full_name = name
@@ -548,7 +576,7 @@ class CraftersView(discord.ui.LayoutView):
                 # The way the game writes it, for whispers
                 full_name += "-" + "".join(part.capitalize() for part in realm.split("-"))
             line = f"**{full_name}**"
-            for member in discord_members[name.casefold()][:MAX_DISCORD_MATCHES]:
+            for member in discord_members[name, realm][:MAX_DISCORD_MATCHES]:
                 line += f" · {member.mention} (`{member.name}`)"
             if len("\n".join((*lines, line))) > MAX_LIST_LENGTH:
                 break
