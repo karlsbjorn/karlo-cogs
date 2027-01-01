@@ -5,7 +5,7 @@
     "short": "RPC methods for PyLav.",
     "tags": ["music", "pylav", "rpc"],
     "min_python_version": [3, 11, 0],
-    "requirements": ["Py-Lav>=1.10.10"],
+    "requirements": ["git+https://github.com/karlsbjorn/PyLav@develop"],
     "min_bot_version": "3.5.0.dev306",
     "max_bot_version": "3.5.99",
     "type": "COG",
