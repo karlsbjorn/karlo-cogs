@@ -5,8 +5,6 @@ from enum import Enum
 from typing import List, Optional
 
 import discord
-import plotly.graph_objects as go
-import plotly.io as pio
 from aiohttp import ClientResponseError
 from discord.ext import tasks
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont
@@ -251,7 +249,7 @@ class Scoreboard:
         embed.set_author(name=ctx.guild.name, icon_url=ctx.guild.icon.url)
         try:
             tabulate_list = await self._get_dungeon_scores(
-                guild_name, max_chars, realm, region, sb_blacklist, image=image, guild=ctx.guild
+                guild_name, max_chars, realm, region, sb_blacklist, image=image
             )
             cutoff = await self.get_season_title_cutoff(region)
         except ValueError as e:
@@ -351,7 +349,7 @@ class Scoreboard:
 
             try:
                 tabulate_list = await self._get_dungeon_scores(
-                    guild_name, max_chars, realm, region, sb_blacklist, image=image, guild=guild
+                    guild_name, max_chars, realm, region, sb_blacklist, image=image
                 )
                 cutoff = await self.get_season_title_cutoff(region)
             except ValueError as e:
@@ -380,15 +378,9 @@ class Scoreboard:
                 img_file = await self._generate_scoreboard_image(
                     tabulate_list, dev_guild=guild.id in DEV_GUILDS
                 )
-                chart_file = await self._generate_scoreboard_chart(
-                    self.prune_not_current_season(
-                        await self.config.guild(guild).scoreboard_chart_score_cache()
-                    )
-                )
                 view = await ScoreboardView(
                     score_cutoff=cutoff,
                     scoreboard_image_link=f"attachment://{img_file.filename}",
-                    scoreboard_chart_link=f"attachment://{chart_file.filename}",
                     accent_color=await self.bot.get_embed_color(sb_msg),
                 ).make_container()
             else:
@@ -412,7 +404,7 @@ class Scoreboard:
 
             try:
                 if image:
-                    await sb_msg.edit(embed=None, attachments=[img_file, chart_file], view=view)
+                    await sb_msg.edit(embed=None, attachments=[img_file], view=view)
                 else:
                     embed.description = desc
                     await sb_msg.edit(embed=embed, attachments=[])
@@ -427,16 +419,6 @@ class Scoreboard:
                     f"Failed to edit scoreboard message in guild {guild.id} ({guild.name}).",
                     exc_info=True,
                 )
-
-    @staticmethod
-    def prune_not_current_season(score_cache: dict) -> dict:
-        cutoff = 1787112000  # mn season 2
-
-        filtered = {
-            char: {ts: v for ts, v in cache.items() if int(ts) >= cutoff}
-            for char, cache in score_cache.items()
-        }
-        return {char: cache for char, cache in filtered.items() if cache}
 
     @staticmethod
     async def add_assistant_embedding(assistant, guild, image, tabulate_list):
@@ -477,41 +459,34 @@ class Scoreboard:
         region: str,
         sb_blacklist: List[str],
         image: bool,
-        guild: discord.Guild,
     ):
         roster = await self.raiderio_api.get_guild_roster(region, realm, guild_name)
         if "error" in roster.keys():
             raise ValueError(f"{roster['message']}.")
 
         lb = {}
-        async with self.config.guild(guild).scoreboard_chart_score_cache() as score_cache:
-            # TODO: Surely there's a better way to do literally everything below
-            for char in roster["guildRoster"]["roster"]:
-                char_name: str = char["character"]["name"]
-                if any(char.isdigit() for char in char_name):
-                    continue
-                score = char["keystoneScores"]["allScore"]
+        # TODO: Surely there's a better way to do literally everything below
+        for char in roster["guildRoster"]["roster"]:
+            char_name: str = char["character"]["name"]
+            if any(char.isdigit() for char in char_name):
+                continue
+            score = char["keystoneScores"]["allScore"]
 
-                if score > 250 and char_name.lower() not in sb_blacklist:
-                    # unique? cache only top 10%?
-                    if score not in score_cache.get(char_name, {}).values():
-                        score_cache.setdefault(char_name, {})[
-                            int(datetime.now(timezone.utc).timestamp())
-                        ] = score
-                    if image:
-                        class_color: str = ClassColor.get_class_color(
-                            char["character"]["class"]["name"]
+            if score > 250 and char_name.lower() not in sb_blacklist:
+                if image:
+                    class_color: str = ClassColor.get_class_color(
+                        char["character"]["class"]["name"]
+                    )
+                    char_img: str = (
+                        "https://render.worldofwarcraft.com/{region}/character/{}".format(
+                            char["character"]["thumbnail"], region=region
                         )
-                        char_img: str = (
-                            "https://render.worldofwarcraft.com/{region}/character/{}".format(
-                                char["character"]["thumbnail"], region=region
-                            )
-                        )
-                        ilvl = str(char["character"]["items"]["item_level_equipped"])
-                        score_color: str = char["keystoneScores"]["allScoreColor"]
-                        lb[char_name] = (score, score_color, char_img, class_color, ilvl)
-                    else:
-                        lb[char_name] = score
+                    )
+                    ilvl = str(char["character"]["items"]["item_level_equipped"])
+                    score_color: str = char["keystoneScores"]["allScoreColor"]
+                    lb[char_name] = (score, score_color, char_img, class_color, ilvl)
+                else:
+                    lb[char_name] = score
 
         lb = dict(sorted(lb.items(), key=lambda i: i[1], reverse=True))
 
@@ -581,7 +556,7 @@ class Scoreboard:
 
         try:
             tabulate_list = await self._get_dungeon_scores(
-                guild_name, max_chars, realm, region, sb_blacklist, image, guild=ctx.guild
+                guild_name, max_chars, realm, region, sb_blacklist, image
             )
         except RAIDERIO_ERRORS as e:
             log.error(
@@ -655,57 +630,6 @@ class Scoreboard:
         img_obj.seek(0)
 
         return discord.File(fp=img_obj, filename="scoreboard.png")
-
-    async def _generate_scoreboard_chart(self, score_cache: dict) -> discord.File:
-        latest_scores = {
-            char: cache[max(cache.keys())] for char, cache in score_cache.items() if cache
-        }
-        top = sorted(latest_scores, key=lambda c: latest_scores[c], reverse=True)[:15]
-
-        fig = go.Figure()
-
-        for char_name in top:
-            history = score_cache[char_name]
-
-            sorted_history = sorted(history.items(), key=lambda item: int(item[0]))
-            timestamps = [
-                datetime.fromtimestamp(int(ts), tz=timezone.utc) for ts, _ in sorted_history
-            ]
-            scores = [score for _, score in sorted_history]
-
-            fig.add_trace(
-                go.Scatter(
-                    x=timestamps,
-                    y=scores,
-                    mode="lines+text" if len(scores) > 1 else "markers+text",
-                    name=char_name,
-                    text=[""] * (len(scores) - 1) + [char_name],  # label on last
-                    textposition="middle right",
-                    textfont=dict(size=24),
-                    line=dict(width=4),
-                    cliponaxis=False,
-                )
-            )
-
-        fig.update_layout(
-            paper_bgcolor="#0d0d0d",
-            plot_bgcolor="#0d0d0d",
-            font=dict(color="white"),
-            showlegend=False,
-            xaxis=dict(
-                gridcolor="#333",
-                showgrid=True,
-                title=_("Time"),
-            ),
-            yaxis=dict(
-                gridcolor="#333",
-                showgrid=True,
-                title=_("Mythic+ Score"),
-            ),
-        )
-
-        img_bytes = pio.to_image(fig, format="png", width=900, height=1150, scale=2)
-        return discord.File(io.BytesIO(img_bytes), filename="scoreboard_chart.png")
 
     @staticmethod
     def _get_ilvl_color(ilvl: int) -> str:
@@ -998,14 +922,12 @@ class ScoreboardView(discord.ui.LayoutView):
         self,
         score_cutoff: float,
         scoreboard_image_link: str,
-        scoreboard_chart_link: str,
         accent_color,
     ):
         super().__init__()
         self.title = _("# Mythic+ Guild Scoreboard")
         self.score_cutoff = score_cutoff
         self.scoreboard_image_link = scoreboard_image_link
-        self.scoreboard_chart_link = scoreboard_chart_link
         self.accent_color = accent_color
 
     async def make_container(self):
@@ -1019,10 +941,6 @@ class ScoreboardView(discord.ui.LayoutView):
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.MediaGallery(
                 discord.MediaGalleryItem(media=self.scoreboard_image_link),
-            ),
-            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-            discord.ui.MediaGallery(
-                discord.MediaGalleryItem(media=self.scoreboard_chart_link),
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(

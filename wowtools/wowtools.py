@@ -78,7 +78,6 @@ class WoWTools(
             "sb_image": False,
             "on_message": False,
             "countdown_channel": None,
-            "scoreboard_chart_score_cache": {},  # {'charname': {timestamp: score}}
         }
         default_user = {
             "wow_character_name": None,
