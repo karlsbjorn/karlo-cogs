@@ -1,15 +1,18 @@
+import asyncio
 import itertools
 import logging
 import re
+from contextlib import ExitStack
 from io import BytesIO
 from typing import List, Optional
 
 import discord
-from aiohttp import ClientResponseError
+from aiohttp import ClientError
 from PIL import Image
 from redbot.core import commands
 
 from wowtools.exceptions import InvalidBlizzardAPI
+from wowtools.item_tooltip import render_item_tooltip
 
 log = logging.getLogger("red.karlo-cogs.wowtools")
 
@@ -39,24 +42,76 @@ class OnMessage:
         if not embeds:
             return
 
-        try:
-            await message.channel.send(embeds=embeds)
-        except discord.Forbidden:  # most likely a linked channel
-            if not message.guild:
-                return
-            webhooks = await message.channel.webhooks()  # pyright: ignore[reportAttributeAccessIssue]
+        batch = []
+        for embed in embeds:
+            if len(batch) == 10 or sum(len(entry[0]) for entry in batch) + len(embed[0]) > 6000:
+                await self.send_tooltips(message, batch)
+                batch = []
+            batch.append(embed)
+        await self.send_tooltips(message, batch)
 
-            webhook = None
-            for wh in webhooks:
-                if wh.name == "WoWTools":
-                    webhook = wh
-            if not webhook:
-                webhook = await message.channel.create_webhook(name="WoWTools")  # pyright: ignore[reportAttributeAccessIssue]
-            await webhook.send(
-                embeds=embeds,
+    async def send_tooltips(self, message: discord.Message, tooltips):
+        permissions = message.channel.permissions_for(message.guild.me)
+        if permissions.attach_files and any(image for _, image in tooltips):
+            try:
+                await self.post_tooltips(message, tooltips, with_images=True)
+                return
+            except discord.HTTPException as error:
+                if error.status not in (400, 403, 413):
+                    raise
+                log.debug("Image tooltip upload failed, sending text instead", exc_info=True)
+        try:
+            await self.post_tooltips(message, tooltips, with_images=False)
+        except discord.Forbidden:
+            log.warning("Not allowed to send tooltips in channel %s", message.channel.id)
+
+    async def post_tooltips(self, message, tooltips, *, with_images):
+        try:
+            await self.send_tooltip_batch(message.channel.send, tooltips, with_images)
+        except discord.Forbidden:
+            # Channels linked to a game refuse bots that have every permission they need, but
+            # accept webhooks. Nothing else marks them, so don't use one if a permission is missing.
+            permissions = message.channel.permissions_for(message.guild.me)
+            has_embeds = not with_images or not all(image for _, image in tooltips)
+            if isinstance(message.channel, discord.Thread) or (
+                has_embeds and not permissions.embed_links
+            ):
+                raise
+            webhooks = await message.channel.webhooks()
+            webhook = next((hook for hook in webhooks if hook.name == "WoWTools"), None)
+            if webhook is None:
+                webhook = await message.channel.create_webhook(name="WoWTools")
+            await self.send_tooltip_batch(
+                webhook.send,
+                tooltips,
+                with_images,
                 username=message.guild.me.display_name,
                 avatar_url=message.guild.me.display_avatar.url,
             )
+
+    @staticmethod
+    async def send_tooltip_batch(send, tooltips, with_images, **kwargs):
+        embeds = []
+        files = []
+        with ExitStack() as cleanup:
+            for index, (embed, image) in enumerate(tooltips):
+                if with_images and image:
+                    filename = f"item-tooltip-{index + 1}.png"
+                    buffer = cleanup.enter_context(BytesIO(image))
+                    attachment = discord.File(
+                        buffer,
+                        filename=filename,
+                        description=f"{embed.title}\n{embed.description or ''}"[:1024].strip(),
+                    )
+                    cleanup.callback(attachment.close)
+                    files.append(attachment)
+                else:
+                    embeds.append(embed)
+            if files:
+                kwargs["files"] = files
+            if embeds:
+                kwargs["embeds"] = embeds
+            await send(**kwargs)
 
     async def is_valid(self, message: discord.Message) -> bool:
         # check whether the message was sent in a guild
@@ -87,9 +142,11 @@ class OnMessage:
         string = re.sub(r"\s+\]", "]", string)
 
         pattern = r"\[(.*?)\]"  # "[item name]"
-        return re.findall(pattern, string)
+        return [match for match in re.findall(pattern, string) if match]
 
-    async def get_embeds(self, search_strings: List[str]) -> List[discord.Embed]:
+    async def get_embeds(
+        self, search_strings: List[str]
+    ) -> List[tuple[discord.Embed, Optional[bytes]]]:
         api_client = self.get_blizzard_client("us")
 
         embeds = []
@@ -131,85 +188,189 @@ class OnMessage:
             try:
                 await self.limiter.acquire()
                 search_results = await search_method(search_params)
-            except ClientResponseError:
+            except (ClientError, asyncio.TimeoutError):
                 continue
 
             for result in search_results["results"]:
                 if result["data"]["name"]["en_US"].lower() != search_string.lower():
                     continue
                 result_id = result["data"]["id"]
-                embed = await self.get_or_fetch_embed(
-                    media_method, description_method, result, result_id, obj_type
-                )
-
-                embeds.append(embed)
+                try:
+                    embed = await self.get_or_fetch_embed(
+                        media_method, description_method, result, result_id, obj_type
+                    )
+                except (ClientError, asyncio.TimeoutError, OSError):
+                    # Still reply with whatever else was mentioned.
+                    log.warning("Could not fetch %s %s", obj_type, result_id, exc_info=True)
+                else:
+                    embeds.append(embed)
                 break
 
     async def get_or_fetch_embed(
         self, media_method, description_method, result, result_id, obj_type
     ):
-        if self.on_message_cache.get(result_id):
-            embed = self.on_message_cache.get(result_id)
-        else:
-            embed = await self.make_embed(description_method, media_method, result, obj_type)
-            self.on_message_cache[result_id] = embed
+        cache_key = (obj_type, result_id)
+        embed = self.on_message_cache.get(cache_key)
+        if embed is None:
+            embed, is_complete = await self.make_embed(
+                description_method, media_method, result, obj_type
+            )
+            if not is_complete:
+                return embed
+            if len(self.on_message_cache) >= 128:
+                del self.on_message_cache[next(iter(self.on_message_cache))]
+            self.on_message_cache[cache_key] = embed
         return embed
 
     async def make_embed(self, description_method, media_method, result, obj_type):
         result_description = await description_method(result["data"]["id"])
         result_icon = await media_method(result["data"]["id"])
+        icon_url = result_icon["assets"][0]["value"]
+        description = self.generate_description(result_description, obj_type)
+        if description and len(description) > 4096:
+            description = description[:4095].rstrip() + "…"
         embed = discord.Embed(
             title=result["data"]["name"]["en_US"],
-            description=self.generate_description(result_description, obj_type),
+            description=description,
             url=f"https://www.wowhead.com/{obj_type}={result['data']['id']}",
             colour=(
-                await self.get_spell_colour(result_icon["assets"][0]["value"])
+                await self.get_spell_colour(icon_url)
                 if obj_type == "spell"
                 else self.get_item_rarity_color(result_description.get("quality"))
             ),
         )
-        embed.set_thumbnail(url=result_icon["assets"][0]["value"])
-        return embed
+        embed.set_thumbnail(url=icon_url)
+        image = None
+        is_complete = True
+        if obj_type == "item" and result_description.get("preview_item"):
+            preview = result_description["preview_item"]
+            if not preview.get("description") and result_description.get("description"):
+                preview = {**preview, "description": result_description["description"]}
+            icon_data = None
+            try:
+                async with self.session.get(icon_url, timeout=5) as response:
+                    response.raise_for_status()
+                    icon_data = await response.read()
+            except (ClientError, asyncio.TimeoutError):
+                # Don't cache it like this, the icon could be available next time.
+                is_complete = False
+                log.debug(
+                    "Could not download item icon for %s", result["data"]["id"], exc_info=True
+                )
+            try:
+                image = await asyncio.to_thread(
+                    render_item_tooltip,
+                    embed.title,
+                    str(embed.colour),
+                    preview,
+                    self.format_sell_price(preview),
+                    icon_data,
+                )
+            except (OSError, ValueError, TypeError):
+                log.warning(
+                    "Could not render item tooltip for %s", result["data"]["id"], exc_info=True
+                )
+        return (embed, image), is_complete
 
     def generate_description(self, description, obj_type):
         if obj_type == "spell":
             return description["description"]
-        if obj_type == "item" and description.get("preview_item"):
-            preview = description["preview_item"]
-            generated_str = ""
-            if preview.get("level"):
-                generated_str += f"**{preview['level']['display_string']}**"
-            if preview.get("binding"):
-                generated_str += f"\n{preview['binding']['name']}"
+        if obj_type != "item":
+            return None
 
-            # if preview.get("item_class"):
-            #     generated_str += f"\n{preview['item_class']['name']}"
-            if preview.get("item_subclass"):
-                generated_str += f"\n{preview['item_subclass']['name']}"
-            if preview.get("inventory_type"):
-                generated_str += f" - {preview['inventory_type']['name']}\n"
+        preview = description.get("preview_item") or {}
+        level = (preview.get("level") or {}).get("display_string")
+        subclass = (preview.get("item_subclass") or {}).get("name")
+        inventory_type = preview.get("inventory_type") or {}
+        slot = inventory_type.get("name") if inventory_type.get("type") != "NON_EQUIP" else None
+        if preview.get("is_subclass_hidden"):
+            subclass = None
 
-            if preview.get("weapon"):
-                generated_str += (
-                    f"{preview['weapon']['damage']['display_string']}\n"
-                    f"{preview['weapon']['dps']['display_string']}\n"
-                )
+        separator = " · "
+        weapon = preview.get("weapon") or {}
+        weapon_details = (
+            (weapon.get(key) or {}).get("display_string")
+            for key in ("damage", "attack_speed", "dps")
+        )
+        identity = (
+            f"**{level}**" if level else None,
+            (preview.get("name_description") or {}).get("display_string"),
+            slot,
+            subclass,
+        )
+        restrictions = (
+            (preview.get("binding") or {}).get("name"),
+            preview.get("unique_equipped") or preview.get("limit_category"),
+        )
+        lines = [
+            separator.join(filter(None, identity)),
+            separator.join(filter(None, restrictions)),
+            separator.join(filter(None, weapon_details)),
+        ]
+        stat_lines = [
+            ((stat or {}).get("display") or {}).get("display_string")
+            for stat in (
+                preview.get("armor"),
+                preview.get("shield_block"),
+                *(preview.get("stats") or []),
+            )
+        ]
+        stats = list(filter(None, stat_lines))
+        lines.extend(separator.join(stats[index : index + 3]) for index in range(0, len(stats), 3))
+        for socket in preview.get("sockets") or []:
+            lines.append(
+                socket.get("display_string") or (socket.get("socket_type") or {}).get("name")
+            )
+        lines.append(preview.get("socket_bonus"))
+        effects = [
+            self.highlight_effect_label(spell.get("description"))
+            or (spell.get("spell") or {}).get("name")
+            for spell in preview.get("spells") or []
+        ]
+        requirements = [
+            requirement.get("display_string")
+            for requirement in (preview.get("requirements") or {}).values()
+            if isinstance(requirement, dict)
+        ]
+        flavor = preview.get("description") or description.get("description")
 
-            if preview.get("stats"):
-                for stat in preview["stats"]:
-                    generated_str += f"\n{stat['display']['display_string']}"
+        item_set = preview.get("set") or {}
+        set_name = item_set.get("display_string") or (item_set.get("item_set") or {}).get("name")
+        piece_names = (
+            (piece.get("item") or {}).get("name") for piece in item_set.get("items") or []
+        )
+        pieces = separator.join(filter(None, piece_names))
+        set_lines = [f"**{set_name}**" if set_name else None, f"*{pieces}*" if pieces else None]
+        set_lines.extend(
+            self.highlight_effect_label(effect.get("display_string"))
+            for effect in item_set.get("effects") or []
+        )
 
-            if preview.get("spells"):
-                generated_str += "\n".join(
-                    [
-                        f"\n\n**{spell['spell']['name']}**\n{spell['description']}"
-                        for spell in preview["spells"]
-                    ]
-                )
+        durability = (preview.get("durability") or {}).get("display_string")
+        details = separator.join(filter(None, (durability, self.format_sell_price(preview))))
+        sections = [
+            "\n".join(filter(None, lines)),
+            "\n".join(filter(None, effects)),
+            "\n".join(filter(None, set_lines)),
+            "\n".join(filter(None, (*requirements, details, f"*{flavor}*" if flavor else None))),
+        ]
+        return "\n\n".join(filter(None, sections)) or None
 
-            if preview.get("requirements") and preview["requirements"].get("level"):
-                generated_str += f"\n\n{preview['requirements']['level']['display_string']}"
-            return generated_str
+    @staticmethod
+    def format_sell_price(preview):
+        sell_price = (preview.get("sell_price") or {}).get("display_strings") or {}
+        coins = " ".join(
+            f"{sell_price[coin]}{suffix}"
+            for coin, suffix in (("gold", "g"), ("silver", "s"), ("copper", "c"))
+            if sell_price.get(coin) not in (None, "", "0", 0)
+        )
+        return f"{sell_price['header']} {coins}" if sell_price.get("header") and coins else None
+
+    @staticmethod
+    def highlight_effect_label(text: Optional[str]) -> Optional[str]:
+        if not text:
+            return text
+        return re.sub(r"^(Equip|Use|Chance on hit|\(\d+\) Set)\s*:", r"**\1:**", text)
 
     async def get_spell_colour(self, url: str) -> discord.Color:
         """Get the average colour of an image by averaging the RGB values of all pixels."""
@@ -251,7 +412,7 @@ class OnMessage:
         if rarity.lower() == "legendary":
             return discord.Color.from_str("#ff8000")
         if rarity.lower() == "artifact":
-            return discord.Color.from_str("#e6cc80	")
+            return discord.Color.from_str("#e6cc80")
         if rarity.lower() == "heirloom":
             return discord.Color.from_str("#00ccff")
         if rarity.lower() == "wow_token":

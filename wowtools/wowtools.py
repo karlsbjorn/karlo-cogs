@@ -326,7 +326,7 @@ class WoWTools(
     async def serverset_on_message(self, ctx: commands.Context):
         """Toggle the bot's ability to respond to messages when a supported spell/item name is mentioned.
 
-        Example: `I think [[Ebon Might]] is cool.`"""
+        Example: `I think [Ebon Might] is cool.`"""
         enabled = await self.config.guild(ctx.guild).on_message()
         if enabled:
             await self.config.guild(ctx.guild).on_message.set(False)
