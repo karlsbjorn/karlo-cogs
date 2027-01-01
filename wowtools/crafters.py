@@ -369,7 +369,7 @@ class Crafters:
         api = self.get_blizzard_client(source[0]).Retail.Profile
         old_members = (await self.get_crafter_data(guild) or {}).get("members", {})
         tiers = set((await self.config.crafter_recipes())["tiers"].values())
-        recipe_names = {recipe.id: recipe.profession for recipe in self.crafter_recipes}
+        recipe_ids = {recipe.id for recipe in self.crafter_recipes}
 
         await self.wait_for_scan_request()
         roster = [member["character"] for member in await self.fetch_guild_roster(guild)]
@@ -388,23 +388,18 @@ class Crafters:
                 if key in old_members:
                     members[key] = old_members[key]
                 continue
-            skills = {}
             recipes = []
             for profession in data.get("primaries", []):
                 for tier in profession.get("tiers", []):
                     if tier["tier"]["id"] not in tiers:
                         continue
-                    known = [
+                    recipes.extend(
                         recipe["id"]
                         for recipe in tier.get("known_recipes", [])
-                        if recipe["id"] in recipe_names
-                    ]
-                    if known:
-                        recipes.extend(known)
-                        # Blizzard's name for the profession here depends on the region.
-                        skills[recipe_names[known[0]]] = tier["skill_points"]
+                        if recipe["id"] in recipe_ids
+                    )
             if recipes:
-                members[key] = {"skills": skills, "recipes": recipes}
+                members[key] = {"recipes": recipes}
 
         # The settings could have changed while this was running.
         if (
@@ -499,11 +494,9 @@ class CraftersView(discord.ui.LayoutView):
     ):
         super().__init__(timeout=None)
         crafters = sorted(
-            (
-                (-member["skills"][recipe.profession], *key.split(":"))
-                for key, member in data["members"].items()
-                if recipe.id in member["recipes"]
-            ),
+            tuple(key.split(":"))
+            for key, member in data["members"].items()
+            if recipe.id in member["recipes"]
         )
         if len(crafters) == 1:
             summary = _("1 guild member can craft this")
@@ -530,34 +523,31 @@ class CraftersView(discord.ui.LayoutView):
                 discord.ui.TextDisplay(self.list_crafters(crafters, data["source"][1], guild))
             )
             container.add_item(discord.ui.Separator())
-        container.add_item(
-            discord.ui.TextDisplay(
-                _("-# Last checked <t:{timestamp}:R>").format(timestamp=int(data["updated"]))
-            )
+        last_checked = discord.ui.TextDisplay(
+            _("-# Last checked <t:{timestamp}:R>").format(timestamp=int(data["updated"]))
         )
         if recipe.item_id:
-            container.add_item(
-                discord.ui.ActionRow(
-                    discord.ui.Button(
-                        label="Wowhead", url=f"https://www.wowhead.com/item={recipe.item_id}"
-                    )
-                )
+            button = discord.ui.Button(
+                label="Wowhead", url=f"https://www.wowhead.com/item={recipe.item_id}"
             )
+            container.add_item(discord.ui.Section(last_checked, accessory=button))
+        else:
+            container.add_item(last_checked)
         self.add_item(container)
 
     @staticmethod
     def list_crafters(
-        crafters: list[tuple[int, str, str]], guild_realm: str, guild: discord.Guild
+        crafters: list[tuple[str, str]], guild_realm: str, guild: discord.Guild
     ) -> str:
         shown = crafters[:MAX_CRAFTERS]
-        discord_members = find_discord_members(guild, (name for __, name, __ in shown))
+        discord_members = find_discord_members(guild, (name for name, __ in shown))
         lines = []
-        for skill, name, realm in shown:
+        for name, realm in shown:
             full_name = name
             if realm != guild_realm:
                 # The way the game writes it, for whispers
                 full_name += "-" + "".join(part.capitalize() for part in realm.split("-"))
-            line = _("**{name}** · skill {skill}").format(name=full_name, skill=-skill)
+            line = f"**{full_name}**"
             for member in discord_members[name.casefold()][:MAX_DISCORD_MATCHES]:
                 line += f" · {member.mention} (`{member.name}`)"
             if len("\n".join((*lines, line))) > MAX_LIST_LENGTH:
