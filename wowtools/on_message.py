@@ -7,7 +7,7 @@ from io import BytesIO
 from typing import List, Optional
 
 import discord
-from aiohttp import ClientError, ClientResponseError
+from aiohttp import ClientError
 from PIL import Image
 from redbot.core import commands
 
@@ -51,7 +51,8 @@ class OnMessage:
         await self.send_tooltips(message, batch)
 
     async def send_tooltips(self, message: discord.Message, tooltips):
-        if any(image for _, image in tooltips):
+        permissions = message.channel.permissions_for(message.guild.me)
+        if permissions.attach_files and any(image for _, image in tooltips):
             try:
                 await self.post_tooltips(message, tooltips, with_images=True)
                 return
@@ -59,13 +60,22 @@ class OnMessage:
                 if error.status not in (400, 403, 413):
                     raise
                 log.debug("Image tooltip upload failed, sending text instead", exc_info=True)
-        await self.post_tooltips(message, tooltips, with_images=False)
+        try:
+            await self.post_tooltips(message, tooltips, with_images=False)
+        except discord.Forbidden:
+            log.warning("Not allowed to send tooltips in channel %s", message.channel.id)
 
     async def post_tooltips(self, message, tooltips, *, with_images):
         try:
             await self.send_tooltip_batch(message.channel.send, tooltips, with_images)
-        except discord.Forbidden:  # Linked channels may require a webhook.
-            if not message.guild:
+        except discord.Forbidden:
+            # Channels linked to a game refuse bots that have every permission they need, but
+            # accept webhooks. Nothing else marks them, so don't use one if a permission is missing.
+            permissions = message.channel.permissions_for(message.guild.me)
+            has_embeds = not with_images or not all(image for _, image in tooltips)
+            if isinstance(message.channel, discord.Thread) or (
+                has_embeds and not permissions.embed_links
+            ):
                 raise
             webhooks = await message.channel.webhooks()
             webhook = next((hook for hook in webhooks if hook.name == "WoWTools"), None)
@@ -91,7 +101,7 @@ class OnMessage:
                     attachment = discord.File(
                         buffer,
                         filename=filename,
-                        description=(embed.description or embed.title)[:1024],
+                        description=f"{embed.title}\n{embed.description or ''}"[:1024].strip(),
                     )
                     cleanup.callback(attachment.close)
                     files.append(attachment)
@@ -132,7 +142,7 @@ class OnMessage:
         string = re.sub(r"\s+\]", "]", string)
 
         pattern = r"\[(.*?)\]"  # "[item name]"
-        return re.findall(pattern, string)
+        return [match for match in re.findall(pattern, string) if match]
 
     async def get_embeds(
         self, search_strings: List[str]
@@ -178,18 +188,22 @@ class OnMessage:
             try:
                 await self.limiter.acquire()
                 search_results = await search_method(search_params)
-            except ClientResponseError:
+            except (ClientError, asyncio.TimeoutError):
                 continue
 
             for result in search_results["results"]:
                 if result["data"]["name"]["en_US"].lower() != search_string.lower():
                     continue
                 result_id = result["data"]["id"]
-                embed = await self.get_or_fetch_embed(
-                    media_method, description_method, result, result_id, obj_type
-                )
-
-                embeds.append(embed)
+                try:
+                    embed = await self.get_or_fetch_embed(
+                        media_method, description_method, result, result_id, obj_type
+                    )
+                except (ClientError, asyncio.TimeoutError, OSError):
+                    # Still reply with whatever else was mentioned.
+                    log.warning("Could not fetch %s %s", obj_type, result_id, exc_info=True)
+                else:
+                    embeds.append(embed)
                 break
 
     async def get_or_fetch_embed(
@@ -198,7 +212,11 @@ class OnMessage:
         cache_key = (obj_type, result_id)
         embed = self.on_message_cache.get(cache_key)
         if embed is None:
-            embed = await self.make_embed(description_method, media_method, result, obj_type)
+            embed, is_complete = await self.make_embed(
+                description_method, media_method, result, obj_type
+            )
+            if not is_complete:
+                return embed
             if len(self.on_message_cache) >= 128:
                 del self.on_message_cache[next(iter(self.on_message_cache))]
             self.on_message_cache[cache_key] = embed
@@ -223,6 +241,7 @@ class OnMessage:
         )
         embed.set_thumbnail(url=icon_url)
         image = None
+        is_complete = True
         if obj_type == "item" and result_description.get("preview_item"):
             preview = result_description["preview_item"]
             if not preview.get("description") and result_description.get("description"):
@@ -233,6 +252,8 @@ class OnMessage:
                     response.raise_for_status()
                     icon_data = await response.read()
             except (ClientError, asyncio.TimeoutError):
+                # Don't cache it like this, the icon could be available next time.
+                is_complete = False
                 log.debug(
                     "Could not download item icon for %s", result["data"]["id"], exc_info=True
                 )
@@ -249,7 +270,7 @@ class OnMessage:
                 log.warning(
                     "Could not render item tooltip for %s", result["data"]["id"], exc_info=True
                 )
-        return embed, image
+        return (embed, image), is_complete
 
     def generate_description(self, description, obj_type):
         if obj_type == "spell":
