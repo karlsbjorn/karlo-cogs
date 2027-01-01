@@ -4,10 +4,12 @@ import re
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Optional, TypeVar
 
 import discord
 from aiohttp import ClientError, ClientResponseError
+from aiowowapi import ApiResponse
 from discord import app_commands
 from discord.ext import tasks
 from rapidfuzz import fuzz, process
@@ -22,11 +24,12 @@ T = TypeVar("T")
 
 BLIZZARD_ERRORS = (ClientError, asyncio.TimeoutError)
 
-DAY = 24 * 60 * 60
-MEMBERS_INTERVAL = DAY
+HOUR = 60 * 60
+DAY = 24 * HOUR
+MEMBERS_INTERVAL = 3 * HOUR
 RECIPES_INTERVAL = 7 * DAY
 GEAR_INTERVAL = 7 * DAY
-RETRY_INTERVAL = 60 * 60
+RETRY_INTERVAL = HOUR
 
 # Recipes and gear always come from the US API, so that their names are in English.
 STATIC_REGION = "us"
@@ -159,7 +162,7 @@ class Crafters:
         ephemeral="Show the reply only to you",
     )
     async def crafters(
-        self, interaction: discord.Interaction, recipe: str, ephemeral: bool = False
+        self, interaction: discord.Interaction, recipe: str, ephemeral: bool = True
     ):
         """Find out who in the guild can craft something."""
         guild = interaction.guild
@@ -331,7 +334,7 @@ class Crafters:
                 data = await fetch(item)
             except BLIZZARD_ERRORS as e:
                 if isinstance(e, ClientResponseError) and e.status == 404:
-                    data = {}
+                    data = ApiResponse({})
                 else:
                     data = None
                     failures += 1
@@ -396,7 +399,8 @@ class Crafters:
         source = await self.get_crafter_source(guild)
         api = self.get_blizzard_client(source[0]).Retail.Profile
         old_members = (await self.get_crafter_data(guild) or {}).get("members", {})
-        tiers = set((await self.config.crafter_recipes())["tiers"].values())
+        recipes_data = await self.config.crafter_recipes()
+        tiers = set(recipes_data["tiers"].values())
         recipe_ids = {recipe.id for recipe in self.crafter_recipes}
 
         await self.wait_for_scan_request()
@@ -404,17 +408,30 @@ class Crafters:
         top_level = max((character["level"] for character in roster), default=0)
         roster = [char for char in roster if char["level"] >= top_level - LEVEL_RANGE]
 
+        def get_key(character: dict) -> str:
+            return f"{character['name']}:{character['realm']['slug']}"
+
+        def fetch_professions(character: dict) -> Awaitable[dict]:
+            old_member = old_members.get(get_key(character), {})
+            last_online = None
+            # Characters can only learn recipes while they're online, so the ones who haven't
+            # been since don't need their recipes again, unless the recipes we look for changed.
+            if old_member.get("last_online") and old_member["updated"] > recipes_data["updated"]:
+                last_online = datetime.fromtimestamp(old_member["last_online"], timezone.utc)
+            return api.get_character_professions_summary(
+                realm_slug=character["realm"]["slug"],
+                character_name=character["name"].lower(),
+                if_modified_since=last_online,
+            )
+
         members = {}
-        async for character, data in self.fetch_each(
-            roster,
-            lambda char: api.get_character_professions_summary(
-                realm_slug=char["realm"]["slug"], character_name=char["name"].lower()
-            ),
-        ):
-            key = f"{character['name']}:{character['realm']['slug']}"
-            if data is None:
+        async for character, data in self.fetch_each(roster, fetch_professions):
+            key = get_key(character)
+            if data is None or data.not_modified:
                 if key in old_members:
                     members[key] = old_members[key]
+                continue
+            if not data:
                 continue
             recipes = []
             for profession in data.get("primaries", []):
@@ -426,8 +443,12 @@ class Crafters:
                         for recipe in tier.get("known_recipes", [])
                         if recipe["id"] in recipe_ids
                     )
-            if recipes:
-                members[key] = {"recipes": recipes}
+            members[key] = {
+                "recipes": recipes,
+                # Blizzard updates characters when they log out.
+                "last_online": data.last_modified and int(data.last_modified.timestamp()),
+                "updated": time.time(),
+            }
 
         # The settings could have changed while this was running.
         if (
@@ -521,11 +542,12 @@ class CraftersView(discord.ui.LayoutView):
         self, recipe: Recipe, data: dict[str, Any], guild: discord.Guild, color: discord.Color
     ):
         super().__init__(timeout=None)
-        crafters = sorted(
-            tuple(key.split(":"))
+        crafters = [
+            (*key.split(":"), member.get("last_online"))
             for key, member in data["members"].items()
             if recipe.id in member["recipes"]
-        )
+        ]
+        crafters.sort(key=lambda crafter: (-(crafter[2] or 0), crafter[0], crafter[1]))
         if len(crafters) == 1:
             summary = _("1 guild member can craft this")
         elif crafters:
@@ -565,17 +587,19 @@ class CraftersView(discord.ui.LayoutView):
 
     @staticmethod
     def list_crafters(
-        crafters: list[tuple[str, str]], guild_realm: str, guild: discord.Guild
+        crafters: list[tuple[str, str, Optional[int]]], guild_realm: str, guild: discord.Guild
     ) -> str:
         shown = crafters[:MAX_CRAFTERS]
-        discord_members = find_discord_members(guild, shown)
+        discord_members = find_discord_members(guild, [crafter[:2] for crafter in shown])
         lines = []
-        for name, realm in shown:
+        for name, realm, last_online in shown:
             full_name = name
             if realm != guild_realm:
                 # The way the game writes it, for whispers
                 full_name += "-" + "".join(part.capitalize() for part in realm.split("-"))
             line = f"**{full_name}**"
+            if last_online:
+                line += f" · <t:{last_online}:R>"
             for member in discord_members[name, realm][:MAX_DISCORD_MATCHES]:
                 line += f" · {member.mention} (`{member.name}`)"
             if len("\n".join((*lines, line))) > MAX_LIST_LENGTH:

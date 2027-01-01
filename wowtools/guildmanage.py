@@ -149,7 +149,7 @@ class GuildManage:
     async def gmset_crafters(self, ctx: commands.Context):
         """Toggle the `/crafters` command.
 
-        While it's on, the bot checks once a day which gear the in-game guild's members can craft. Turning it off deletes that data.
+        While it's on, the bot checks every 3 hours which gear the in-game guild's members can craft. Turning it off deletes that data.
         """
         config = self.config.guild(ctx.guild)
         if await config.crafters_enabled():
