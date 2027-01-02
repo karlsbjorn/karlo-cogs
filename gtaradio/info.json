@@ -1,0 +1,14 @@
+{
+    "author": ["Karlo"],
+    "description": "Listen to the radio stations from the Grand Theft Auto games in a voice channel.\nStations play live, so every server hears the same moment of a station.\nThis cog REQUIRES a fully set up PyLav and will not work without it.",
+    "short": "Listen to the radio stations from the Grand Theft Auto games.",
+    "install_msg": "This cog needs a fully set up PyLav, with a Lavalink node that allows HTTP links.\nIt streams recordings from an unofficial fan website that is not connected to this cog. Stations stop working if that website goes down.\nA list of stations is bundled with the cog. No recordings are bundled or downloaded.\nUse `[p]gtaradio` to start listening.",
+    "tags": ["music", "pylav", "radio", "gta"],
+    "min_python_version": [3, 11, 0],
+    "requirements": ["git+https://github.com/karlsbjorn/PyLav@develop"],
+    "min_bot_version": "3.5.10",
+    "max_bot_version": "3.5.99",
+    "type": "COG",
+    "required_privileged_intents": {},
+    "end_user_data_statement": "This cog does not persistently store data or metadata about users."
+}
