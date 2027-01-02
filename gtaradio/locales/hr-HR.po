@@ -1,0 +1,91 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: karlo-cogs\n"
+"POT-Creation-Date: 2027-01-02 13:09+0000\n"
+"PO-Revision-Date: 2027-01-02 13:10\n"
+"Last-Translator: \n"
+"Language-Team: Croatian\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: redgettext 3.4.2\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-Crowdin-Project: karlo-cogs\n"
+"X-Crowdin-Project-ID: 523580\n"
+"X-Crowdin-Language: hr\n"
+"X-Crowdin-File: /gtaradio/locales/messages.pot\n"
+"X-Crowdin-File-ID: 77\n"
+"Language: hr_HR\n"
+
+#: gtaradio/gtaradio.py:32
+#, docstring
+msgid "Listen to the radio stations from the Grand Theft Auto games."
+msgstr ""
+
+#: gtaradio/gtaradio.py:90
+msgid "I don't know that game. Pick one from the list."
+msgstr ""
+
+#: gtaradio/gtaradio.py:97
+msgid "I don't know that station. Pick one from the list."
+msgstr ""
+
+#: gtaradio/gtaradio.py:106
+msgid "Now playing **{station}** from {game}."
+msgstr ""
+
+#: gtaradio/gtaradio.py:110
+msgid "I don't know what to skip on this station, so I'll play it all."
+msgstr ""
+
+#: gtaradio/gtaradio.py:166
+#, docstring
+msgid "Delete the logos that this cog uploaded as emojis of the bot.\n\n"
+"        The cog uploads them again the next time it loads.\n"
+"        "
+msgstr ""
+
+#: gtaradio/gtaradio.py:181
+msgid "Deleted {number} logos."
+msgstr ""
+
+#: gtaradio/gtaradio.py:311
+msgid "I couldn't load this station. The website may be down, or my Lavalink node may not allow HTTP links."
+msgstr ""
+
+#: gtaradio/gtaradio.py:326
+msgid "You need to be in a voice channel."
+msgstr ""
+
+#: gtaradio/gtaradio.py:331
+msgid "I don't have permission to connect or speak in {channel}."
+msgstr ""
+
+#: gtaradio/picker.py:98
+msgid "Only the person who opened this can use it."
+msgstr ""
+
+#: gtaradio/picker.py:166
+msgid "Everything"
+msgstr ""
+
+#: gtaradio/picker.py:167
+msgid "No ads"
+msgstr ""
+
+#: gtaradio/picker.py:168
+msgid "Only music"
+msgstr ""
+
+#: gtaradio/picker.py:205
+msgid "Ads or hosts"
+msgstr ""
+
+#: gtaradio/picker.py:207
+msgid "No song info"
+msgstr ""
+
+#: gtaradio/picker.py:255
+msgid "Join a voice channel first, then press play again."
+msgstr ""
+

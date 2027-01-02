@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: karlo-cogs\n"
-"POT-Creation-Date: 2026-01-21 09:52+0000\n"
-"PO-Revision-Date: 2026-01-21 09:55\n"
+"POT-Creation-Date: 2027-01-01 19:21+0000\n"
+"PO-Revision-Date: 2027-01-01 19:21\n"
 "Last-Translator: \n"
 "Language-Team: Croatian\n"
 "MIME-Version: 1.0\n"
@@ -17,22 +17,22 @@ msgstr ""
 "X-Crowdin-File-ID: 12\n"
 "Language: hr_HR\n"
 
-#: wowtools/auctionhouse.py:17
+#: wowtools/auctionhouse.py:18
 #, docstring
 msgid "Get the current auction price of an item."
 msgstr ""
 
-#: wowtools/auctionhouse.py:21
+#: wowtools/auctionhouse.py:22
 msgid "Please set a region with `{prefix}wowset region` before using this command."
 msgstr "Prije korištenja ove naredbe postavite regiju s `{prefix}wowset region`."
 
-#: wowtools/auctionhouse.py:29
+#: wowtools/auctionhouse.py:30
 msgid "The Auction House is not available in China.\n"
 "Please set a different region with `{prefix}wowset region`."
 msgstr "Aukcijska kuća nije dostupna u Kini.\n"
 "Molim da postavite drugu regiju s `{prefix}wowset region`."
 
-#: wowtools/auctionhouse.py:40
+#: wowtools/auctionhouse.py:41
 msgid "Please set a realm with `{prefix}wowset realm` before using this command."
 msgstr "Prije korištenja ove naredbe postavite realm s `{prefix}wowset realm`."
 
@@ -40,225 +40,292 @@ msgstr "Prije korištenja ove naredbe postavite realm s `{prefix}wowset realm`."
 msgid "No results found."
 msgstr "Nije pronađen nijedan rezultat."
 
-#: wowtools/auctionhouse.py:100
+#: wowtools/auctionhouse.py:98
 msgid "Could not find realm."
 msgstr "Nisam našao realm."
 
-#: wowtools/auctionhouse.py:138
+#: wowtools/auctionhouse.py:136
 msgid "No auctions could be found for this item."
 msgstr "Za ovaj artikl nije pronađena nijedna aukcija."
 
-#: wowtools/auctionhouse.py:148
+#: wowtools/auctionhouse.py:146
 msgid "Price: {item}"
 msgstr "Cijena: {item}"
 
-#: wowtools/auctionhouse.py:159
+#: wowtools/auctionhouse.py:157
 msgid "Min Buyout"
 msgstr "Minimalan otkup"
 
-#: wowtools/auctionhouse.py:160
+#: wowtools/auctionhouse.py:158
 msgid "Current quantity"
 msgstr "Trenutna količina"
 
-#: wowtools/auctionhouse.py:163
+#: wowtools/auctionhouse.py:161
 msgid "Warning"
 msgstr "Upozorenje"
 
-#: wowtools/auctionhouse.py:164
+#: wowtools/auctionhouse.py:162
 msgid "The expected price of this item may be incorrect due to\n"
 "item level differences or other factors."
 msgstr "Cijena ovog artikla može biti netočna zbog\n"
 "razlike u item levelu ili drugih faktora."
 
-#: wowtools/auctionhouse.py:180 wowtools/pvp.py:238
+#: wowtools/auctionhouse.py:175 wowtools/pvp.py:232
 msgid "More details"
 msgstr "Više detalja"
 
-#: wowtools/guildmanage.py:24
+#: wowtools/crafters.py:167
+#, docstring
+msgid "Find out who in the guild can craft something."
+msgstr ""
+
+#: wowtools/crafters.py:181
+msgid "No gear or cauldron recipe matches that name."
+msgstr ""
+
+#: wowtools/crafters.py:205
+msgid "{recipe} · {details} · crafters: {count}"
+msgstr ""
+
+#: wowtools/crafters.py:221
+msgid "The crafter search is off in this server. An admin can turn it on with `{prefix}gmset crafters`."
+msgstr ""
+
+#: wowtools/crafters.py:227
+msgid "An admin needs to set the guild with `{prefix}gmset guild_name` and `{prefix}gmset guild_realm`, and the region with `{prefix}serverset region`."
+msgstr ""
+
+#: wowtools/crafters.py:232
+msgid "The Blizzard API is not properly set up."
+msgstr ""
+
+#: wowtools/crafters.py:233
+msgid "The guild's recipes haven't been collected yet. Please try again later."
+msgstr ""
+
+#: wowtools/crafters.py:552
+msgid "1 guild member can craft this"
+msgstr ""
+
+#: wowtools/crafters.py:554
+msgid "{count} guild members can craft this"
+msgstr ""
+
+#: wowtools/crafters.py:556
+msgid "Nobody in the guild knows this recipe"
+msgstr ""
+
+#: wowtools/crafters.py:577
+msgid "-# Last checked <t:{timestamp}:R>"
+msgstr ""
+
+#: wowtools/crafters.py:609
+msgid "and {count} more"
+msgstr ""
+
+#: wowtools/guildmanage.py:25
 #, docstring
 msgid "Configure guild management."
 msgstr "Konfiguriraj upravljanje guildom."
 
-#: wowtools/guildmanage.py:30
+#: wowtools/guildmanage.py:31
 #, docstring
 msgid "Bind a rank to a string."
 msgstr "Poveži rang s tekstom."
 
-#: wowtools/guildmanage.py:32 wowtools/guildmanage.py:46
+#: wowtools/guildmanage.py:33 wowtools/guildmanage.py:47
 msgid "Rank must be between 1 and 10."
 msgstr "Rank mora biti između 1 i 10."
 
-#: wowtools/guildmanage.py:36
+#: wowtools/guildmanage.py:37
 msgid "**{rank_string}** bound to **Rank {rank}**."
 msgstr "**{rank_string}** vezan za **Rank {rank}**."
 
-#: wowtools/guildmanage.py:44
+#: wowtools/guildmanage.py:45
 #, docstring
 msgid "Bind a rank to a role."
 msgstr "Poveži rank s ulogom."
 
-#: wowtools/guildmanage.py:49
+#: wowtools/guildmanage.py:50
 msgid "**{role}** bound to **Rank {rank}**."
 msgstr "**{role}** vezan za **Rank {rank}**."
 
-#: wowtools/guildmanage.py:54
+#: wowtools/guildmanage.py:55
 #, docstring
 msgid "View guild rank settings."
 msgstr "Pogledajte postavke rankova guilda."
 
-#: wowtools/guildmanage.py:67
+#: wowtools/guildmanage.py:68
 msgid "Rank"
 msgstr "Rank"
 
-#: wowtools/guildmanage.py:67
+#: wowtools/guildmanage.py:68
 msgid "Rank String"
 msgstr "Rank string"
 
-#: wowtools/guildmanage.py:67
+#: wowtools/guildmanage.py:68
 msgid "Rank Role"
 msgstr "Rank uloga"
 
-#: wowtools/guildmanage.py:72
+#: wowtools/guildmanage.py:73
 msgid "Rank Settings"
 msgstr "Rank postavke"
 
-#: wowtools/guildmanage.py:83
+#: wowtools/guildmanage.py:84
 #, docstring
 msgid "Set the guild name to be used in the guild management commands."
 msgstr "Postavi naziv guilda koji će se koristiti u naredbama za upravljanje guildom."
 
-#: wowtools/guildmanage.py:88 wowtools/wowtools.py:195
+#: wowtools/guildmanage.py:89 wowtools/wowtools.py:237
 msgid "Guild name cleared."
 msgstr "Ime guilda izbrisano."
 
-#: wowtools/guildmanage.py:92 wowtools/wowtools.py:199
+#: wowtools/guildmanage.py:93 wowtools/wowtools.py:241
 msgid "Guild name set."
 msgstr "Ime guilda postavljeno."
 
-#: wowtools/guildmanage.py:94 wowtools/guildmanage.py:110 wowtools/pvp.py:34
-#: wowtools/scoreboard.py:51 wowtools/scoreboard.py:136
-#: wowtools/scoreboard.py:747 wowtools/token.py:37 wowtools/token.py:87
-#: wowtools/wowtools.py:167 wowtools/wowtools.py:184 wowtools/wowtools.py:201
+#: wowtools/guildmanage.py:95 wowtools/guildmanage.py:111
+#: wowtools/scoreboard.py:55 wowtools/scoreboard.py:140
+#: wowtools/wowtools.py:209 wowtools/wowtools.py:226 wowtools/wowtools.py:243
 msgid "Command failed successfully. {e}"
 msgstr "Naredba uspješno neuspješna. {e}"
 
-#: wowtools/guildmanage.py:99
+#: wowtools/guildmanage.py:100
 #, docstring
 msgid "Set the realm of the guild."
 msgstr "Postavi realm guilda."
 
-#: wowtools/guildmanage.py:104
+#: wowtools/guildmanage.py:105
 msgid "Guild realm cleared."
 msgstr "Realm guilda izbrisan."
 
-#: wowtools/guildmanage.py:108
+#: wowtools/guildmanage.py:109
 msgid "Guild realm set."
 msgstr "Realm guilda postavljen."
 
-#: wowtools/guildmanage.py:143
+#: wowtools/guildmanage.py:150
+#, docstring
+msgid "Toggle the `/crafters` command.\n\n"
+"        While it's on, the bot checks every 3 hours which gear the in-game guild's members can craft. Turning it off deletes that data.\n"
+"        "
+msgstr ""
+
+#: wowtools/guildmanage.py:158
+msgid "The crafter search is off and its data is deleted."
+msgstr ""
+
+#: wowtools/guildmanage.py:163
+msgid "Set your guild with `{prefix}gmset guild_name` and `{prefix}gmset guild_realm`, and the region with `{prefix}serverset region` first."
+msgstr ""
+
+#: wowtools/guildmanage.py:173
+msgid "The crafter search is on. Collecting the guild's recipes starts within a minute and can take several minutes. After that, use `/crafters`."
+msgstr ""
+
+#: wowtools/guildmanage.py:182
 #, docstring
 msgid "Set the channel for guild logs.\n\n"
 "        This channel will be used to send messages when a member joins, leaves or is promoted/demoted within the in-game guild.\n"
 "        "
 msgstr ""
 
-#: wowtools/guildmanage.py:151 wowtools/guildmanage.py:177
-#: wowtools/guildmanage.py:456 wowtools/pvp.py:38 wowtools/token.py:41
+#: wowtools/guildmanage.py:190 wowtools/guildmanage.py:216
+#: wowtools/guildmanage.py:491 wowtools/pvp.py:36 wowtools/token.py:39
 msgid "The Blizzard API is not properly set up.\n"
 "Create a client on https://develop.battle.net/ and then type in `{prefix}set api blizzard client_id,whoops client_secret,whoops` filling in `whoops` with your client's ID and secret."
 msgstr ""
 
-#: wowtools/guildmanage.py:161 wowtools/guildmanage.py:186
+#: wowtools/guildmanage.py:200 wowtools/guildmanage.py:225
 msgid "Guild log channel set to {channel}."
 msgstr "Kanal za guild logove je postavljen na {channel}"
 
-#: wowtools/guildmanage.py:168
+#: wowtools/guildmanage.py:207
 #, docstring
 msgid "Set the guild log welcome channel.\n\n"
 "        When a user joins this server, a message will be sent to the provided channel with their in-game name and rank if the bot is able to find them.\n"
 "        "
 msgstr ""
 
-#: wowtools/guildmanage.py:325
+#: wowtools/guildmanage.py:363
 msgid "**{member}** joined the guild as **{rank}**"
 msgstr "**{member}** se pridružio guildu kao **{rank}**"
 
-#: wowtools/guildmanage.py:339
+#: wowtools/guildmanage.py:377
 msgid "**{member}** was {changed} from **{old_rank}** to **{new_rank}**"
 msgstr "**{member}** je {changed} sa **{old_rank}** na **{new_rank}**"
 
-#: wowtools/guildmanage.py:343
+#: wowtools/guildmanage.py:381
 msgid "promoted"
 msgstr "promotean"
 
-#: wowtools/guildmanage.py:343
+#: wowtools/guildmanage.py:381
 msgid "demoted"
 msgstr "demotean"
 
-#: wowtools/guildmanage.py:356
+#: wowtools/guildmanage.py:394
 msgid "**{member} ({rank})** left the guild"
 msgstr "**{member} ({rank})** je napustio guild"
 
-#: wowtools/guildmanage.py:430
+#: wowtools/guildmanage.py:465
 #, docstring
 msgid "Guild management commands."
 msgstr "Naredbe upravljanja guildom."
 
-#: wowtools/guildmanage.py:436
+#: wowtools/guildmanage.py:471
 #, docstring
 msgid "Find a member in the guild."
 msgstr "Pronađite člana u guildu."
 
-#: wowtools/guildmanage.py:449
+#: wowtools/guildmanage.py:484
 msgid "Please use `{prefix}gmset` and set the name and realm of your guild."
 msgstr ""
 
-#: wowtools/guildmanage.py:482 wowtools/guildmanage.py:490
+#: wowtools/guildmanage.py:517 wowtools/guildmanage.py:525
 msgid "Nothing found."
 msgstr "Ništa nije pronađeno."
 
-#: wowtools/pvp.py:63
+#: wowtools/pvp.py:60
 msgid "Character \"{character_name}\" not found."
 msgstr "Character \"{character_name}\" nije pronađen."
 
-#: wowtools/pvp.py:114
+#: wowtools/pvp.py:111
 msgid "That character or realm does not exist."
 msgstr "Taj character ili realm ne postoje."
 
-#: wowtools/pvp.py:212
+#: wowtools/pvp.py:209
 msgid "RBG Rating"
 msgstr "RBG rejting"
 
-#: wowtools/pvp.py:213
+#: wowtools/pvp.py:210
 msgid "2v2 Rating"
 msgstr "2v2 rejting"
 
-#: wowtools/pvp.py:214
+#: wowtools/pvp.py:211
 msgid "3v3 Rating"
 msgstr "3v3 rejting"
 
-#: wowtools/pvp.py:216
+#: wowtools/pvp.py:213
 msgid "Shuffle Rating"
 msgstr "Shuffle Rejting"
 
-#: wowtools/pvp.py:217
+#: wowtools/pvp.py:214
 msgid "Character not on the leaderboard"
 msgstr "Character nije na ljestvici"
 
-#: wowtools/pvp.py:220
+#: wowtools/pvp.py:217
 msgid "Shuffle Rank"
 msgstr "Shuffle Rang"
 
-#: wowtools/pvp.py:227
+#: wowtools/pvp.py:224
 msgid "Achievements"
 msgstr "Achiementi"
 
-#: wowtools/raiderio.py:22
+#: wowtools/raiderio.py:28
 #, docstring
 msgid "Commands for interacting with Raider.io"
 msgstr ""
 
-#: wowtools/raiderio.py:33
+#: wowtools/raiderio.py:39
 #, docstring
 msgid "Display the raider.io profile of a character.\n\n"
 "        **Example:**\n"
@@ -269,44 +336,44 @@ msgstr "Prikaži Raider.IO profil nekog lika.\n\n"
 "        [p]raiderio profile Karlo Ragnaros\n"
 "        "
 
-#: wowtools/raiderio.py:49
+#: wowtools/raiderio.py:55
 msgid "No region provided, and no default region set.\n"
 "Set a default region with `{prefix}wowset region` or provide a region with the realm like `{prefix}raiderio profile Karlo Ragnaros:EU`"
 msgstr ""
 
-#: wowtools/raiderio.py:78
+#: wowtools/raiderio.py:91
 msgid "Character not found."
 msgstr "Character nije pronađen."
 
-#: wowtools/raiderio.py:113 wowtools/raiderio.py:435
+#: wowtools/raiderio.py:126 wowtools/raiderio.py:458
 msgid "Raider.io profile"
 msgstr "Raider.io profil"
 
-#: wowtools/raiderio.py:118
+#: wowtools/raiderio.py:131
 msgid "__**Mythic+ Score**__"
 msgstr "__**Mythic+ Score**__"
 
-#: wowtools/raiderio.py:122
+#: wowtools/raiderio.py:135
 msgid "Raid progress"
 msgstr "Raid progres"
 
-#: wowtools/raiderio.py:123
+#: wowtools/raiderio.py:136
 msgid "Item level"
 msgstr "Item level"
 
-#: wowtools/raiderio.py:125
+#: wowtools/raiderio.py:138
 msgid "__Other links__"
 msgstr "__Ostali linkovi__"
 
-#: wowtools/raiderio.py:126
+#: wowtools/raiderio.py:139
 msgid "[Armory]({armory_url}) | [WarcraftLogs]({wcl_url}) | [Raidbots]({raidbots_url})"
 msgstr "[Armory]({armory_url}) | [WarcraftLogs]({wcl_url}) | [Raidbots]({raidbots_url})"
 
-#: wowtools/raiderio.py:137 wowtools/raiderio.py:440
+#: wowtools/raiderio.py:150 wowtools/raiderio.py:463
 msgid "Last updated: {char_last_updated}"
 msgstr "Zadnje ažuriranje: {char_last_updated}"
 
-#: wowtools/raiderio.py:238
+#: wowtools/raiderio.py:251
 #, docstring
 msgid "Display the raider.io profile of a guild.\n\n"
 "        If the guild or realm name have spaces in them, they need to be enclosed in quotes.\n\n"
@@ -319,88 +386,88 @@ msgstr "Prikaži Raider.IO profil guilda.\n\n"
 "        [p]raiderio guild \"Jahaci Rumene Kadulje\" Ragnaros\n"
 "        "
 
-#: wowtools/raiderio.py:256
+#: wowtools/raiderio.py:269
 msgid "No region provided, and no default region set.\n"
 "Set a default region with `{prefix}wowset region` or provide a region with the realm like `{prefix}raiderio guild \"Jahaci Rumene Kadulje\" Ragnaros:EU`"
 msgstr ""
 
-#: wowtools/raiderio.py:280
+#: wowtools/raiderio.py:298
 msgid "The guild {guild} does not exist on {realm}."
 msgstr "Guild {guild} ne postoji na {realm} realmu."
 
-#: wowtools/raiderio.py:300
+#: wowtools/raiderio.py:318
 msgid "Guild profile"
 msgstr "Profil guilda"
 
-#: wowtools/raiderio.py:303
+#: wowtools/raiderio.py:321
 msgid "__**Progress**__"
 msgstr "__**Progres**__"
 
-#: wowtools/raiderio.py:311
+#: wowtools/raiderio.py:329
 msgid "{difficulty} rank"
 msgstr ""
 
-#: wowtools/raiderio.py:312
+#: wowtools/raiderio.py:330
 msgid "World: {world}\n"
 "Region: {region}\n"
 "Realm: {realm}"
 msgstr ""
 
-#: wowtools/raiderio.py:317
+#: wowtools/raiderio.py:335
 msgid "Last updated: {last_updated}"
 msgstr "Zadnje ažuriranje: {last_updated}"
 
-#: wowtools/raiderio.py:331
+#: wowtools/raiderio.py:349
 #, docstring
 msgid "Display this week's affixes."
 msgstr "Prikaži ovotjedne afikse."
 
-#: wowtools/raiderio.py:350 wowtools/raiderio.py:361
+#: wowtools/raiderio.py:373 wowtools/raiderio.py:384
 msgid "\n"
 "The weekly reset is {timestamp}."
 msgstr "\n"
 "Sljedeći tjedni reset je {timestamp}."
 
-#: wowtools/raiderio.py:367
+#: wowtools/raiderio.py:390
 msgid "This week's Mythic+ affixes"
 msgstr "Mythic+ afiksi ovaj za ovaj tjedan"
 
-#: wowtools/raiderio.py:380
+#: wowtools/raiderio.py:403
 msgid "This week's Mythic+ affixes:"
 msgstr ""
 
-#: wowtools/raiderio.py:405
+#: wowtools/raiderio.py:428
 msgid "**Average ilvl:** {avg_ilvl}\n"
 msgstr "**Prosječni ilvl:** {avg_ilvl}\n"
 
-#: wowtools/raiderio.py:501
+#: wowtools/raiderio.py:524
 msgid "Talents"
 msgstr "Talenti"
 
-#: wowtools/scoreboard.py:37
+#: wowtools/scoreboard.py:41
 #, docstring
 msgid "Get the Mythic+ scoreboard for this guild."
 msgstr "Prikaži Mythic+ ljestvicu za ovaj guild."
 
-#: wowtools/scoreboard.py:95
+#: wowtools/scoreboard.py:99
 #, docstring
 msgid "Set the channel to send the Mythic+ leaderboard to."
 msgstr ""
 
-#: wowtools/scoreboard.py:110
+#: wowtools/scoreboard.py:114
 msgid "Scoreboard channel cleared."
 msgstr "Kanal za ljestvicu očišćen."
 
-#: wowtools/scoreboard.py:143
+#: wowtools/scoreboard.py:147
 msgid "Scoreboard channel set."
 msgstr "Kanal za ljestvicu postavljen."
 
-#: wowtools/scoreboard.py:149
+#: wowtools/scoreboard.py:153
 #, docstring
 msgid "Manage the scoreboard blacklist."
 msgstr "Upravljaj popisom blokiranih."
 
-#: wowtools/scoreboard.py:156
+#: wowtools/scoreboard.py:160
 #, docstring
 msgid "Add characters to the scoreboard blacklist.\n\n"
 "        Characters can be separated by spaces or commas.\n"
@@ -409,11 +476,11 @@ msgstr "Dodaj charactere na popis blokiranih.\n\n"
 "        Characteri se mogu odvajati razmacima ili zarezima.\n"
 "        "
 
-#: wowtools/scoreboard.py:166
+#: wowtools/scoreboard.py:170
 msgid "Blacklisted characters added."
 msgstr "Characteri dodani na popis blokiranih."
 
-#: wowtools/scoreboard.py:172
+#: wowtools/scoreboard.py:176
 #, docstring
 msgid "Remove characters from the scoreboard blacklist.\n\n"
 "        Characters can be separated by spaces or commas.\n"
@@ -422,330 +489,339 @@ msgstr "Ukloni charactere s popisa blokiranih.\n\n"
 "        Characteri se mogu odvajati razmacima ili zarezima.\n"
 "        "
 
-#: wowtools/scoreboard.py:183
+#: wowtools/scoreboard.py:187
 msgid "Blacklisted characters removed."
 msgstr "Characteri maknuti s popisa blokiranih."
 
-#: wowtools/scoreboard.py:189
+#: wowtools/scoreboard.py:193
 #, docstring
 msgid "List the characters on the scoreboard blacklist."
 msgstr "Pokaži charactere na popisu blokiranih."
 
-#: wowtools/scoreboard.py:192
+#: wowtools/scoreboard.py:196
 msgid "No characters are blacklisted."
 msgstr "Nema charactera na popisu blokiranih."
 
-#: wowtools/scoreboard.py:195
+#: wowtools/scoreboard.py:199
 msgid "Blacklisted characters: {characters}"
 msgstr "Characteri na popisu blokiranih: {characters}"
 
-#: wowtools/scoreboard.py:202
+#: wowtools/scoreboard.py:206
 #, docstring
 msgid "Clear the scoreboard blacklist."
 msgstr "Izbriši popis blokiranih."
 
-#: wowtools/scoreboard.py:204
+#: wowtools/scoreboard.py:208
 msgid "Blacklisted characters cleared."
 msgstr "Svi characteri s popisa blokiranih su izbrisani."
 
-#: wowtools/scoreboard.py:210
+#: wowtools/scoreboard.py:214
 #, docstring
 msgid "Lock the current scoreboard and do not update it anymore."
 msgstr ""
 
-#: wowtools/scoreboard.py:214
+#: wowtools/scoreboard.py:218
 msgid "No scoreboard is set."
 msgstr "Ljestvica nije postavljena."
 
-#: wowtools/scoreboard.py:227
+#: wowtools/scoreboard.py:231
 msgid "Scoreboard message not found"
 msgstr "Poruka ljestvice nije pronađena"
 
-#: wowtools/scoreboard.py:231 wowtools/scoreboard.py:335
-#: wowtools/scoreboard.py:525 wowtools/scoreboard.py:652
+#: wowtools/scoreboard.py:235 wowtools/scoreboard.py:340
+#: wowtools/scoreboard.py:529 wowtools/scoreboard.py:663
 msgid "Name"
 msgstr "Ime"
 
-#: wowtools/scoreboard.py:231 wowtools/scoreboard.py:335
-#: wowtools/scoreboard.py:525
+#: wowtools/scoreboard.py:235 wowtools/scoreboard.py:340
+#: wowtools/scoreboard.py:529
 msgid "Score"
 msgstr "Score"
 
-#: wowtools/scoreboard.py:241
-msgid "3rd War Within Season Scoreboard"
-msgstr "Ljestvica za 3. War Within sezonu"
+#: wowtools/scoreboard.py:245
+msgid "Midnight Season 1 Scoreboard"
+msgstr ""
 
-#: wowtools/scoreboard.py:259
-msgid "Season 3 of War Within is over.\n"
-msgstr "3. War Within sezona je gotova.\n"
+#: wowtools/scoreboard.py:266
+msgid "Season 1 of Midnight is over.\n"
+msgstr ""
 
-#: wowtools/scoreboard.py:262
+#: wowtools/scoreboard.py:269
 msgid "Score cutoff for the season title was: `{cutoff}`\n"
 msgstr "Minimalan score za rank 1 titulu: `{cutoff}`\n"
 
-#: wowtools/scoreboard.py:308
+#: wowtools/scoreboard.py:313
 msgid "Scoreboard locked."
 msgstr "Ljestvica zaključana."
 
-#: wowtools/scoreboard.py:345 wowtools/scoreboard.py:547
-msgid "Mythic+ Guild Scoreboard"
-msgstr "Guild Mythic+ Ljestvica"
-
-#: wowtools/scoreboard.py:363
+#: wowtools/scoreboard.py:365
 msgid "Last updated <t:{timestamp}:R>\n"
 msgstr "Zadnji put je ažurirano <t:{timestamp}:R>\n"
 
-#: wowtools/scoreboard.py:367
+#: wowtools/scoreboard.py:369 wowtools/scoreboard.py:929
 msgid "Score cutoff for season title: `{cutoff}`\n"
 msgstr "Minimalan score za rank 1 titulu: `{cutoff}`\n"
 
-#: wowtools/scoreboard.py:374
-msgid "Updates every 5 minutes"
-msgstr "Ažurira se svakih 5 minuta"
+#: wowtools/scoreboard.py:372 wowtools/scoreboard.py:551
+msgid "Mythic+ Guild Scoreboard"
+msgstr "Guild Mythic+ Ljestvica"
 
-#: wowtools/scoreboard.py:392
+#: wowtools/scoreboard.py:402
 msgid "Updates only when there is a ranking change"
 msgstr "Ažurira se samo kada dođe do promjene u poretku"
 
-#: wowtools/scoreboard.py:529 wowtools/scoreboard.py:656
+#: wowtools/scoreboard.py:533 wowtools/scoreboard.py:667
 msgid "\n"
 "A server admin needs to set a region with `{prefix}wowset region` first."
 msgstr "\n"
 "Administrator servera prvo mora postaviti regiju s `{prefix}wowset region`."
 
-#: wowtools/scoreboard.py:535 wowtools/scoreboard.py:663
+#: wowtools/scoreboard.py:539 wowtools/scoreboard.py:674
 msgid "\n"
 "A server admin needs to set a realm with `{prefix}wowset realm` first."
 msgstr "\n"
 "Administrator servera prvo mora postaviti realm s `{prefix}wowset realm`."
 
-#: wowtools/scoreboard.py:541 wowtools/scoreboard.py:670
+#: wowtools/scoreboard.py:545 wowtools/scoreboard.py:681
 msgid "\n"
 "A server admin needs to set a guild name with `{prefix}wowset guild` first."
 msgstr "\n"
 "Administrator servera prvo mora postaviti regiju s `{prefix}wowset guild`."
 
-#: wowtools/scoreboard.py:652
+#: wowtools/scoreboard.py:663
 msgid "Rating"
 msgstr "Rating"
 
-#: wowtools/scoreboard.py:677
+#: wowtools/scoreboard.py:688
 msgid "Fetching scoreboard...\n"
 "This can take up to 30 minutes for very large guilds."
 msgstr "Dohvaćanje ljestvice...\n"
 "Ovo može potrajati do 30 minuta za velike guilde."
 
-#: wowtools/scoreboard.py:681
+#: wowtools/scoreboard.py:692
 msgid "Guild PvP Leaderboard"
 msgstr "Guild PvP Ljestvica"
 
-#: wowtools/scoreboard.py:693
+#: wowtools/scoreboard.py:704
 msgid "RBG Leaderboard"
 msgstr "RBG Ljestvica"
 
-#: wowtools/scoreboard.py:706
+#: wowtools/scoreboard.py:717
 msgid "2v2 Arena Leaderboard"
 msgstr "2v2 Arena Ljestvica"
 
-#: wowtools/scoreboard.py:719
+#: wowtools/scoreboard.py:730
 msgid "3v3 Arena Leaderboard"
 msgstr "3v3 Arena Ljestvica"
 
-#: wowtools/scoreboard.py:767
+#: wowtools/scoreboard.py:771
 msgid "Guild not found."
 msgstr "Guild nije pronađen."
 
-#: wowtools/token.py:30
+#: wowtools/scoreboard.py:920
+msgid "# Mythic+ Guild Scoreboard"
+msgstr ""
+
+#: wowtools/scoreboard.py:939
+msgid "-# Last updated <t:{timestamp}:R>.\n"
+"-# Updates every 5 minutes."
+msgstr ""
+
+#: wowtools/token.py:31
 msgid "Invalid region. Valid regions are: `eu`, `us`, `kr` or `all`."
 msgstr "Nevažeća regija. Važeće regije su: `eu`, `us`, `kr` ili `all`."
 
-#: wowtools/token.py:58
+#: wowtools/token.py:54
 msgid "Current price of the {region} WoW Token is: **{gold}**"
 msgstr "Trenutna cijena {region} WoW Tokena je: **{gold}**"
 
-#: wowtools/token.py:80
+#: wowtools/token.py:76
 msgid "WoW Token prices"
 msgstr "WoW Token cijene"
 
-#: wowtools/token.py:105
+#: wowtools/token.py:96
 msgid "Current prices of the WoW Token in all regions:\n"
 msgstr ""
 
-#: wowtools/wowtools.py:46
+#: wowtools/utils.py:22
+msgid "Couldn't get data from Raider.IO right now. Please try again later."
+msgstr ""
+
+#: wowtools/wowtools.py:51
 #, docstring
 msgid "Interact with various World of Warcraft APIs"
 msgstr "Komuniciraj s raznim World of Warcraft API-jima"
 
-#: wowtools/wowtools.py:141
+#: wowtools/wowtools.py:183
 #, docstring
 msgid "Change WoWTools settings."
 msgstr "Promjeni postavke WoWTools-a."
 
-#: wowtools/wowtools.py:153
+#: wowtools/wowtools.py:195
 #, docstring
 msgid "Set the region where characters and guilds will be searched for."
 msgstr "Postavi regiju gdje će se characteri i guildovi pretraživati."
 
-#: wowtools/wowtools.py:159 wowtools/wowtools.py:270
+#: wowtools/wowtools.py:201 wowtools/wowtools.py:312
 msgid "That region does not exist.\n"
 "Valid regions are: {regions}."
 msgstr "Ta regija ne postoji.\n"
 "Važeće regije su: {regions}."
 
-#: wowtools/wowtools.py:165
+#: wowtools/wowtools.py:207
 msgid "Region set succesfully."
 msgstr "Regija uspješno postavljena."
 
-#: wowtools/wowtools.py:173
+#: wowtools/wowtools.py:215
 #, docstring
 msgid "Set the realm of your guild."
 msgstr "Postavi realm svog guilda."
 
-#: wowtools/wowtools.py:178
+#: wowtools/wowtools.py:220
 msgid "Realm cleared."
 msgstr "Realm izbrisan."
 
-#: wowtools/wowtools.py:182
+#: wowtools/wowtools.py:224
 msgid "Realm set."
 msgstr "Realm postavljen."
 
-#: wowtools/wowtools.py:190
+#: wowtools/wowtools.py:232
 #, docstring
 msgid "Set the name of your guild."
 msgstr ""
 
-#: wowtools/wowtools.py:206
+#: wowtools/wowtools.py:248
 #, docstring
 msgid "Instructions for setting up the Blizzard API."
 msgstr "Upute za postavljanje Blizzard API-ja."
 
-#: wowtools/wowtools.py:208
+#: wowtools/wowtools.py:250
 msgid "Create a client on https://develop.battle.net/ and then type in `{prefix}set api blizzard client_id,whoops client_secret,whoops` filling in `whoops` with your client's ID and secret."
 msgstr "Napravite klijent na https://develop.battle.net/ a zatim upišite `{prefix}set api blizzard client_id,whoops client_secret,whoops` popunjavajući `whoops` s ID-om i tajnom vašeg klijenta."
 
-#: wowtools/wowtools.py:221
+#: wowtools/wowtools.py:263
 #, docstring
 msgid "Set the emotes used for gold, silver and copper."
 msgstr "Postavi emote koji se koriste za gold, silver i copper."
 
-#: wowtools/wowtools.py:224
+#: wowtools/wowtools.py:266
 msgid "Invalid currency."
 msgstr "Nevažeća valuta."
 
-#: wowtools/wowtools.py:228
+#: wowtools/wowtools.py:270
 msgid "{currency} emote set to {emoji}"
 msgstr "{currency} emote postavljen na {emoji}"
 
-#: wowtools/wowtools.py:232
+#: wowtools/wowtools.py:274
 msgid "{currency} emote removed."
 msgstr "{currency} emote uklonjen."
 
-#: wowtools/wowtools.py:238
+#: wowtools/wowtools.py:280
 #, docstring
 msgid "Toggle scoreboard images on or off."
 msgstr "Uključite ili isključite slike za ljestvice."
 
-#: wowtools/wowtools.py:242
+#: wowtools/wowtools.py:284
 msgid "Images disabled."
 msgstr "Slike onemogućene."
 
-#: wowtools/wowtools.py:245
+#: wowtools/wowtools.py:287
 msgid "Images enabled."
 msgstr "Slike omogućene."
 
-#: wowtools/wowtools.py:249
+#: wowtools/wowtools.py:291
 #, docstring
 msgid "Character settings."
 msgstr "Postavke charactera."
 
-#: wowtools/wowtools.py:254
+#: wowtools/wowtools.py:296
 #, docstring
 msgid "Set your character name."
 msgstr "Postavi ime svog charactera."
 
-#: wowtools/wowtools.py:256
+#: wowtools/wowtools.py:298
 msgid "Character name set."
 msgstr "Ime charactera postavljeno."
 
-#: wowtools/wowtools.py:260
+#: wowtools/wowtools.py:302
 #, docstring
 msgid "Set your character's realm."
 msgstr "Postavi realm svog charactera."
 
-#: wowtools/wowtools.py:262
+#: wowtools/wowtools.py:304
 msgid "Character realm set."
 msgstr "Realm charactera postavljen."
 
-#: wowtools/wowtools.py:266
+#: wowtools/wowtools.py:308
 #, docstring
 msgid "Set your character's region."
 msgstr "Postavi regiju svog charactera."
 
-#: wowtools/wowtools.py:276
+#: wowtools/wowtools.py:318
 msgid "Character region set."
 msgstr "Regija charactera postavljena."
 
-#: wowtools/wowtools.py:285
+#: wowtools/wowtools.py:327
 #, docstring
 msgid "Toggle the bot's ability to respond to messages when a supported spell/item name is mentioned.\n\n"
-"        Example: `I think [[Ebon Might]] is cool.`"
+"        Example: `I think [Ebon Might] is cool.`"
 msgstr ""
 
-#: wowtools/wowtools.py:291
+#: wowtools/wowtools.py:333
 msgid "On message disabled."
 msgstr "Odgovaranje na poruke onemogućeno."
 
-#: wowtools/wowtools.py:294
+#: wowtools/wowtools.py:336
 msgid "On message enabled."
 msgstr "Odgovaranje na poruke omogućeno."
 
-#: wowtools/wowtools.py:299
+#: wowtools/wowtools.py:341
 #, docstring
 msgid "Toggle the assistant cog integration."
 msgstr "Uključivanje/isključivanje integracije Assistant Cog-a."
 
-#: wowtools/wowtools.py:303
+#: wowtools/wowtools.py:345
 msgid "Assistant cog integration disabled."
 msgstr "Integracija Assistan Cog-a onemogućena."
 
-#: wowtools/wowtools.py:306
+#: wowtools/wowtools.py:348
 msgid "Assistant cog integration enabled."
 msgstr "Integracija Assistan Cog-a omogućena."
 
-#: wowtools/wowtools.py:312
+#: wowtools/wowtools.py:354
 #, docstring
 msgid "Add or remove a locked channel that will display the time until the next patch releases."
 msgstr ""
 
-#: wowtools/wowtools.py:319
+#: wowtools/wowtools.py:361
 msgid "User with ID {cmd_author} requested deletion of countdown channel."
 msgstr ""
 
-#: wowtools/wowtools.py:324
+#: wowtools/wowtools.py:366
 msgid "Countdown channel removed"
 msgstr ""
 
-#: wowtools/wowtools.py:331
+#: wowtools/wowtools.py:373
 msgid "Not available for the {region} region."
 msgstr ""
 
-#: wowtools/wowtools.py:340
+#: wowtools/wowtools.py:382
 msgid "New season has already released."
 msgstr ""
 
-#: wowtools/wowtools.py:351 wowtools/wowtools.py:405
+#: wowtools/wowtools.py:393 wowtools/wowtools.py:447
 msgid "🔴Midnight EA in {countdown}"
 msgstr "🔴Ponoć za {countdown}"
 
-#: wowtools/wowtools.py:353 wowtools/wowtools.py:407
+#: wowtools/wowtools.py:395 wowtools/wowtools.py:449
 msgid "🟡Midnight in {countdown}"
 msgstr "🟡Ponoć za {countdown}"
 
-#: wowtools/wowtools.py:432
+#: wowtools/wowtools.py:474
 msgid "Status guild set."
 msgstr ""
 
-#: wowtools/wowtools.py:434
+#: wowtools/wowtools.py:476
 msgid "Setting guild bot status failed."
 msgstr ""
 

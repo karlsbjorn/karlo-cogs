@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: karlo-cogs\n"
-"POT-Creation-Date: 2025-05-03 12:21+0000\n"
-"PO-Revision-Date: 2025-05-14 01:42\n"
+"POT-Creation-Date: 2027-01-01 17:25+0000\n"
+"PO-Revision-Date: 2027-01-01 17:26\n"
 "Last-Translator: \n"
 "Language-Team: Serbian (Cyrillic)\n"
 "MIME-Version: 1.0\n"
@@ -17,49 +17,49 @@ msgstr ""
 "X-Crowdin-File-ID: 54\n"
 "Language: sr_SP\n"
 
-#: wowtools/user_installable/auctionhouse.py:24
+#: wowtools/user_installable/auctionhouse.py:25
 #, docstring
 msgid "Get the current auction price of an item."
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:41
+#: wowtools/user_installable/auctionhouse.py:42
 msgid "No results found."
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:46
+#: wowtools/user_installable/auctionhouse.py:47
 msgid "Could not find realm."
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:85
+#: wowtools/user_installable/auctionhouse.py:84
 msgid "No auctions could be found for this item."
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:96
+#: wowtools/user_installable/auctionhouse.py:95
 msgid "Price: {item}"
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:106
+#: wowtools/user_installable/auctionhouse.py:105
 msgid "Min Buyout"
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:107
+#: wowtools/user_installable/auctionhouse.py:106
 msgid "Current quantity"
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:109
+#: wowtools/user_installable/auctionhouse.py:108
 msgid "Current listings"
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:112
+#: wowtools/user_installable/auctionhouse.py:111
 msgid "Warning"
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:113
+#: wowtools/user_installable/auctionhouse.py:112
 msgid "The expected price of this item may be incorrect due to\n"
 "item level differences or other factors."
 msgstr ""
 
-#: wowtools/user_installable/auctionhouse.py:126
+#: wowtools/user_installable/auctionhouse.py:123
 msgid "More details"
 msgstr ""
 
@@ -110,11 +110,11 @@ msgstr ""
 msgid "No CVar found with that name."
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:18
+#: wowtools/user_installable/raiderio.py:25
 msgid "Raider.io commands"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:31
+#: wowtools/user_installable/raiderio.py:38
 #, docstring
 msgid "Display the raider.io profile of a character.\n\n"
 "        **Example:**\n"
@@ -122,35 +122,35 @@ msgid "Display the raider.io profile of a character.\n\n"
 "        "
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:59
+#: wowtools/user_installable/raiderio.py:73
 msgid "Character not found."
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:94
+#: wowtools/user_installable/raiderio.py:108
 msgid "Raider.io profile"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:99
+#: wowtools/user_installable/raiderio.py:113
 msgid "__**Mythic+ Score**__"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:103
+#: wowtools/user_installable/raiderio.py:117
 msgid "Raid progress"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:104
+#: wowtools/user_installable/raiderio.py:118
 msgid "Item level"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:106
+#: wowtools/user_installable/raiderio.py:120
 msgid "__Other links__"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:107
+#: wowtools/user_installable/raiderio.py:121
 msgid "[Armory]({armory_url}) | [WarcraftLogs]({wcl_url}) | [Raidbots]({raidbots_url})"
 msgstr ""
 
-#: wowtools/user_installable/raiderio.py:118
+#: wowtools/user_installable/raiderio.py:132
 msgid "Last updated: {char_last_updated}"
 msgstr ""
 
