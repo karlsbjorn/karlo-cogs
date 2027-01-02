@@ -181,5 +181,6 @@
     {"game": "GTA 6", "name": "Final Act", "file_id": "gzDouepDNR4", "logo": "/logos/vi/final-act.webp", "length": 3063, "skip": [], "ads": [], "not_music": []},
     {"game": "GTA 6", "name": "Fuck, Marry, Murder", "file_id": "yGq7Edtl-ps", "logo": "/logos/vi/fuck-marry-murder.webp", "length": 3947, "skip": [], "ads": [], "not_music": []},
     {"game": "GTA 6", "name": "The Safe Trap", "file_id": "r49m8lWlv2U", "logo": "/logos/vi/the-safe-trap.webp", "length": 2116, "skip": [], "ads": [], "not_music": []},
-    {"game": "GTA 6", "name": "Vice City True Stories", "file_id": "B1pkLW8on_o", "logo": "/logos/vi/vice-city-true-stories.webp", "length": 1465, "skip": [], "ads": [], "not_music": []}
+    {"game": "GTA 6", "name": "Vice City True Stories", "file_id": "B1pkLW8on_o", "logo": "/logos/vi/vice-city-true-stories.webp", "length": 1465, "skip": [], "ads": [], "not_music": []},
+    {"game": "GTA 6", "name": "Wanted", "file_id": "wanted", "logo": "", "length": 6959, "skip": [], "ads": [], "not_music": [], "is_local": true}
 ]

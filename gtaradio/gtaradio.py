@@ -77,7 +77,7 @@ class GTARadio(commands.Cog):
         await ctx.defer(ephemeral=True)
 
         chosen_station = self.find_station(game, station)
-        if chosen_station is None:
+        if chosen_station is None or not await self.is_available(chosen_station):
             await self.send_message(ctx, _("I don't know that station. Pick one from the list."))
             return
 
@@ -127,7 +127,9 @@ class GTARadio(commands.Cog):
         game = interaction.namespace.game or ""
         names = []
         for station in self.stations:
-            if station.game.lower() == game.lower() and current.lower() in station.name.lower():
+            if station.game.lower() != game.lower() or current.lower() not in station.name.lower():
+                continue
+            if await self.is_available(station):
                 names.append(station.name)
         return [
             app_commands.Choice(name=name, value=name) for name in names[:MAX_AUTOCOMPLETE_CHOICES]
@@ -236,6 +238,14 @@ class GTARadio(commands.Cog):
                 return station
         return None
 
+    @staticmethod
+    async def is_available(station: Station) -> bool:
+        """Check that a local recording is there. The other stations are always listed."""
+        if not station.is_local:
+            return True
+        query = await Query.from_string(station.url)
+        return query.is_local
+
     async def connect(self, ctx: commands.Context) -> Player | None:
         """Join a voice channel. Tells the user and returns None if that isn't possible."""
         # Server admins can make PyLav always use the same voice channel.
@@ -287,6 +297,8 @@ class GTARadio(commands.Cog):
         Lavalink keeps the title inside the encoded track, so we have to encode it again.
         """
         track = decode_track(encoded_track)
+        # For a local recording, Lavalink uses the full path. Our shorter path hides it.
+        uri = station.url if station.is_local else track.info.uri
         # PyLav shows a track as "title - author".
         author = f"{station.game} - {song}" if song else station.game
         return encode_track(
@@ -296,7 +308,7 @@ class GTARadio(commands.Cog):
             length=track.info.length,
             identifier=track.info.identifier,
             isStream=track.info.isStream,
-            uri=track.info.uri,
+            uri=uri,
             sourceName=track.info.sourceName,
             probe=track.pluginInfo.probeInfo,
         )

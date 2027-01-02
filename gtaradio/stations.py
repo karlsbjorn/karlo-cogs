@@ -22,13 +22,19 @@ class Station:
     not_music: list[list[float]]
     # Songs, as [start, end, name]. Empty if we don't know them:
     songs: list[list]
+    # The recording isn't on the website. It has to be in PyLav's music folder:
+    is_local: bool = False
 
     @property
     def url(self) -> str:
+        if self.is_local:
+            return f"{self.game}/{self.name}.m4a"  # The path inside the music folder
         return f"https://audio.gtamusic.fun/stations/{self.file_id}.m4a"
 
     @property
-    def logo_url(self) -> str:
+    def logo_url(self) -> str | None:
+        if not self.logo:
+            return None
         return f"https://gtamusic.fun{self.logo}"
 
     def without_ads(self) -> "Station":
