@@ -1,7 +1,15 @@
 import json
+import re
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Literal
+
+Mode = Literal["everything", "no ads", "only music"]
+
+
+class RadioError(Exception):
+    """Something went wrong, and the user should see the message."""
 
 
 @dataclass
@@ -36,6 +44,20 @@ class Station:
         if not self.logo:
             return None
         return f"https://gtamusic.fun{self.logo}"
+
+    @property
+    def emoji_name(self) -> str:
+        # For example, "/logos/vc/flash-fm.webp" becomes "gta_vc_flash_fm".
+        name = self.logo.removeprefix("/logos/").removesuffix(".webp")
+        return emoji_name(f"gta {name}")
+
+    def in_mode(self, mode: Mode) -> "Station":
+        """Get a copy of this station that skips what the mode leaves out."""
+        if mode == "no ads":
+            return self.without_ads()
+        if mode == "only music":
+            return self.only_music()
+        return self
 
     def without_ads(self) -> "Station":
         """Get a copy of this station that also skips the ads."""
@@ -95,6 +117,11 @@ class NowPlaying:
     start: float
     # The song shown in the name of the track.
     song: str | None = None
+
+
+def emoji_name(text: str) -> str:
+    """Turn text into a name that Discord allows for an emoji."""
+    return re.sub(r"\W", "_", text.lower())[:32]
 
 
 def load_stations(data_path: Path) -> list[Station]:

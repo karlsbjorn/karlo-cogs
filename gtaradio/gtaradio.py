@@ -1,7 +1,7 @@
 import asyncio
 import logging
-from typing import Literal
 
+import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import tasks
@@ -17,7 +17,8 @@ from redbot.core.bot import Red
 from redbot.core.data_manager import bundled_data_path
 from redbot.core.i18n import Translator, cog_i18n
 
-from .stations import NowPlaying, Station, load_stations
+from .picker import Picker, find_game
+from .stations import Mode, NowPlaying, RadioError, Station, load_stations
 
 log = logging.getLogger("red.karlo-cogs.gtaradio")
 _ = Translator("GTARadio", __file__)
@@ -34,11 +35,14 @@ class GTARadio(commands.Cog):
         self.bot = bot
         self.stations = load_stations(bundled_data_path(self))
         self.now_playing: dict[int, NowPlaying] = {}  # The keys are server IDs
+        self.emojis: dict[str, discord.Emoji] = {}  # The logos. The keys are emoji names
 
     async def cog_load(self):
         self.update_loop.start()
+        self.load_emojis.start()
 
     async def cog_unload(self):
+        self.load_emojis.cancel()
         self.update_loop.cancel()
 
     async def red_delete_data_for_user(self, **kwargs):
@@ -57,11 +61,13 @@ class GTARadio(commands.Cog):
     async def gtaradio(
         self,
         ctx: commands.Context,
-        game: str,
-        station: str,
-        mode: Literal["everything", "no ads", "only music"] = "everything",
+        game: str | None = None,
+        station: str | None = None,
+        mode: Mode = "everything",
     ):
         """Play a radio station from a Grand Theft Auto game.
+
+        Use the command on its own to pick a station with buttons.
 
         The mode can be one of these:
         - `everything` - the whole station. This is the default.
@@ -71,44 +77,36 @@ class GTARadio(commands.Cog):
         Put the names and the mode in quotes if you don't use the slash command.
 
         **Examples:**
+        - `[p]gtaradio` - pick a game and a station
+        - `[p]gtaradio "GTA Vice City"` - pick a station from this game
         - `[p]gtaradio "GTA Vice City" "Flash FM"`
         - `[p]gtaradio "GTA Vice City" "Flash FM" "only music"`
         """
         await ctx.defer(ephemeral=True)
+
+        if station is None:
+            chosen_game = find_game(game) if game else None
+            if game and chosen_game is None:
+                await self.send_message(ctx, _("I don't know that game. Pick one from the list."))
+                return
+            await Picker(self, ctx).start(chosen_game)
+            return
 
         chosen_station = self.find_station(game, station)
         if chosen_station is None or not await self.is_available(chosen_station):
             await self.send_message(ctx, _("I don't know that station. Pick one from the list."))
             return
 
-        player = self.pylav.get_player(ctx.guild.id)
-        if player is None:
-            player = await self.connect(ctx)
-        if player is None:
-            return  # connect() has already told the user why
-
-        nothing_to_skip = False
-        if mode == "no ads":
-            nothing_to_skip = not chosen_station.ads
-            chosen_station = chosen_station.without_ads()
-        elif mode == "only music":
-            nothing_to_skip = not chosen_station.not_music
-            chosen_station = chosen_station.only_music()
-
-        if not await self.play_station(player, chosen_station, ctx.author):
-            await self.send_message(
-                ctx,
-                _(
-                    "I couldn't load this station. The website may be down, "
-                    "or my Lavalink node may not allow HTTP links."
-                ),
-            )
+        try:
+            await self.start_station(ctx.author, chosen_station, mode)
+        except RadioError as error:
+            await self.send_message(ctx, str(error))
             return
 
         text = _("Now playing **{station}** from {game}.").format(
             station=chosen_station.name, game=chosen_station.game
         )
-        if nothing_to_skip:
+        if mode != "everything" and chosen_station.in_mode(mode) == chosen_station:
             text += "\n" + _("I don't know what to skip on this station, so I'll play it all.")
         await self.send_message(ctx, text, thumbnail=chosen_station.logo_url)
 
@@ -161,6 +159,63 @@ class GTARadio(commands.Cog):
 
         if not await self.play_station(player, station, player.guild.me):
             log.warning("Could not continue %s in guild %s", station.name, player.guild.id)
+
+    @commands.command()
+    @commands.is_owner()
+    async def gtaradiowipe(self, ctx: commands.Context):
+        """Delete the logos that this cog uploaded as emojis of the bot.
+
+        The cog uploads them again the next time it loads.
+        """
+        self.load_emojis.cancel()
+        names = {path.stem for path in (bundled_data_path(self) / "logos").glob("*.webp")}
+        names.update(station.emoji_name for station in self.stations if station.logo_url)
+
+        deleted = 0
+        async with ctx.typing():
+            for emoji in await self.bot.fetch_application_emojis():
+                if emoji.name in names:
+                    await emoji.delete()
+                    self.emojis.pop(emoji.name, None)
+                    deleted += 1
+        await ctx.send(_("Deleted {number} logos.").format(number=deleted))
+
+    @tasks.loop(count=1)
+    async def load_emojis(self):
+        """Upload the logos as emojis of the bot, because buttons can't show other pictures."""
+        await self.bot.wait_until_red_ready()
+        for emoji in await self.bot.fetch_application_emojis():
+            self.emojis[emoji.name] = emoji
+
+        for path in (bundled_data_path(self) / "logos").glob("*.webp"):
+            if path.stem not in self.emojis:
+                await self.upload_emoji(path.stem, path.read_bytes())
+
+        # The newest games are last in the list, but their logos should be uploaded first.
+        missing = [
+            station
+            for station in reversed(self.stations)
+            if station.logo_url and station.emoji_name not in self.emojis
+        ]
+        if not missing:
+            return
+        log.info("Uploading %s station logos. This can take a while.", len(missing))
+        async with aiohttp.ClientSession() as session:
+            for station in missing:
+                try:
+                    async with session.get(station.logo_url, raise_for_status=True) as response:
+                        image = await response.read()
+                except (aiohttp.ClientError, asyncio.TimeoutError):
+                    log.warning("Could not get the logo of %s", station.name)
+                    continue
+                await self.upload_emoji(station.emoji_name, image)
+        log.info("Finished uploading the station logos.")
+
+    async def upload_emoji(self, name: str, image: bytes):
+        try:
+            self.emojis[name] = await self.bot.create_application_emoji(name=name, image=image)
+        except (discord.HTTPException, ValueError):
+            log.warning("Could not upload the emoji %s", name, exc_info=True)
 
     @tasks.loop(seconds=SECONDS_BETWEEN_UPDATES)
     async def update_loop(self):
@@ -246,27 +301,38 @@ class GTARadio(commands.Cog):
         query = await Query.from_string(station.url)
         return query.is_local
 
-    async def connect(self, ctx: commands.Context) -> Player | None:
-        """Join a voice channel. Tells the user and returns None if that isn't possible."""
-        # Server admins can make PyLav always use the same voice channel.
-        config = self.pylav.player_config_manager.get_config(ctx.guild.id)
-        channel = ctx.guild.get_channel(await config.fetch_forced_channel_id())
-        if channel is None and ctx.author.voice:
-            channel = ctx.author.voice.channel
-        if channel is None:
-            await self.send_message(ctx, _("You need to be in a voice channel."))
-            return None
+    async def start_station(self, member: discord.Member, station: Station, mode: Mode) -> Player:
+        """Play a station for a member. Raises RadioError if that isn't possible."""
+        player = self.pylav.get_player(member.guild.id)
+        if player is None:
+            player = await self.connect(member)
+        if not await self.play_station(player, station.in_mode(mode), member):
+            raise RadioError(
+                _(
+                    "I couldn't load this station. The website may be down, "
+                    "or my Lavalink node may not allow HTTP links."
+                )
+            )
+        return player
 
-        permissions = channel.permissions_for(ctx.guild.me)
+    async def connect(self, member: discord.Member) -> Player:
+        """Join a voice channel. Raises RadioError if that isn't possible."""
+        # Server admins can make PyLav always use the same voice channel.
+        config = self.pylav.player_config_manager.get_config(member.guild.id)
+        channel = member.guild.get_channel(await config.fetch_forced_channel_id())
+        if channel is None and member.voice:
+            channel = member.voice.channel
+        if channel is None:
+            raise RadioError(_("You need to be in a voice channel."))
+
+        permissions = channel.permissions_for(member.guild.me)
         if not permissions.connect or not permissions.speak:
-            await self.send_message(
-                ctx,
+            raise RadioError(
                 _("I don't have permission to connect or speak in {channel}.").format(
                     channel=channel.mention
-                ),
+                )
             )
-            return None
-        return await self.pylav.connect_player(requester=ctx.author, channel=channel)
+        return await self.pylav.connect_player(requester=member, channel=channel)
 
     async def play_station(
         self, player: Player, station: Station, requester: discord.Member
