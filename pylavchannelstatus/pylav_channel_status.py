@@ -4,6 +4,7 @@ from pylav.events.player import PlayerDisconnectedEvent, PlayerStoppedEvent
 from pylav.events.track import TrackEndEvent, TrackResumedEvent, TrackStartEvent
 from pylav.logging import getLogger
 from pylav.players.player import Player
+from pylav.players.tracks.obj import Track
 from pylav.type_hints.bot import DISCORD_BOT_TYPE
 from redbot.core import commands
 from redbot.core.i18n import Translator, cog_i18n
@@ -19,12 +20,11 @@ class PyLavChannelStatus(commands.Cog):
         # 5 every 5 seconds, pylav can be pretty spammy especially when playing a youtube playlist when the youtube source doesnt even work
         self.limiter = AsyncLimiter(5, 5)
 
-    async def set_channel_status(self, event: TrackStartEvent | TrackResumedEvent):
+    async def set_channel_status(self, player: Player, track: Track):
         if not self.limiter.has_capacity():
             return
-        player: Player = event.player
         channel = player.channel
-        track_name = await event.track.get_track_display_name(
+        track_name = await track.get_track_display_name(
             max_length=500,
             author=True,
             unformatted=True,
@@ -56,11 +56,17 @@ class PyLavChannelStatus(commands.Cog):
 
     @commands.Cog.listener()
     async def on_pylav_track_start_event(self, event: TrackStartEvent):
-        await self.set_channel_status(event)
+        await self.set_channel_status(event.player, event.track)
 
     @commands.Cog.listener()
     async def on_pylav_track_resumed_event(self, event: TrackResumedEvent):
-        await self.set_channel_status(event)
+        await self.set_channel_status(event.player, event.track)
+
+    @commands.Cog.listener()
+    async def on_gtaradio_song_change(self, player: Player):
+        """Show the new song when the GTARadio cog renames its track."""
+        if player.current:
+            await self.set_channel_status(player, player.current)
 
     @commands.Cog.listener()
     async def on_pylav_track_end_event(self, event: TrackEndEvent):

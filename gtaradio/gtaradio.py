@@ -2,6 +2,7 @@ import logging
 
 import discord
 from discord import app_commands
+from discord.ext import tasks
 from pylav.events.track import TrackEndEvent
 from pylav.extension.red.utils.decorators import invoker_is_dj
 from pylav.nodes.api.responses.rest_api import TrackResponse
@@ -14,7 +15,7 @@ from redbot.core.bot import Red
 from redbot.core.data_manager import bundled_data_path
 from redbot.core.i18n import Translator, cog_i18n
 
-from .stations import Station, load_stations
+from .stations import NowPlaying, Station, load_stations
 
 log = logging.getLogger("red.karlo-cogs.gtaradio")
 _ = Translator("GTARadio", __file__)
@@ -28,7 +29,14 @@ class GTARadio(commands.Cog):
 
     def __init__(self, bot: Red):
         self.bot = bot
-        self.stations = load_stations(bundled_data_path(self) / "stations.json")
+        self.stations = load_stations(bundled_data_path(self))
+        self.now_playing: dict[int, NowPlaying] = {}  # The keys are server IDs
+
+    async def cog_load(self):
+        self.update_loop.start()
+
+    async def cog_unload(self):
+        self.update_loop.cancel()
 
     async def red_delete_data_for_user(self, **kwargs):
         """This cog doesn't store any user data."""
@@ -38,14 +46,20 @@ class GTARadio(commands.Cog):
     @commands.guild_only()
     @commands.bot_has_permissions(embed_links=True)
     @invoker_is_dj()
-    @app_commands.describe(game="The game the station is from", station="The station to play")
-    async def gtaradio(self, ctx: commands.Context, game: str, *, station: str):
+    @app_commands.describe(
+        game="The game the station is from",
+        station="The station to play",
+        ads="Play the ads, hosts and news. Turn this off to hear only music (default: on)",
+    )
+    async def gtaradio(self, ctx: commands.Context, game: str, station: str, ads: bool = True):
         """Play a radio station from a Grand Theft Auto game.
 
-        Put the name of the game in quotes if you don't use the slash command.
+        Turn off `ads` to hear only music, without ads, hosts or news.
+        Put the names in quotes if you don't use the slash command.
 
-        **Example:**
-        - `[p]gtaradio "GTA Vice City" Flash FM`
+        **Examples:**
+        - `[p]gtaradio "GTA Vice City" "Flash FM"`
+        - `[p]gtaradio "GTA Vice City" "Flash FM" no` - only music
         """
         await ctx.defer(ephemeral=True)
 
@@ -60,6 +74,8 @@ class GTARadio(commands.Cog):
         if player is None:
             return  # connect() has already told the user why
 
+        if not ads:
+            chosen_station = chosen_station.only_music()
         if not await self.play_station(player, chosen_station, ctx.author):
             await self.send_message(
                 ctx,
@@ -70,13 +86,14 @@ class GTARadio(commands.Cog):
             )
             return
 
-        await self.send_message(
-            ctx,
-            _("Now playing **{station}** from {game}.").format(
-                station=chosen_station.name, game=chosen_station.game
-            ),
-            thumbnail=chosen_station.logo_url,
+        text = _("Now playing **{station}** from {game}.").format(
+            station=chosen_station.name, game=chosen_station.game
         )
+        if not ads and not chosen_station.not_music:
+            text += "\n" + _(
+                "I don't know of any ads or hosts on this station, so I'll play it all."
+            )
+        await self.send_message(ctx, text, thumbnail=chosen_station.logo_url)
 
     @gtaradio.autocomplete("game")
     async def autocomplete_game(self, interaction: discord.Interaction, current: str):
@@ -111,6 +128,11 @@ class GTARadio(commands.Cog):
         if await self.bot.cog_disabled_in_guild(self, player.guild):
             return
 
+        # Keep playing only music if this server turned the ads off.
+        now_playing = self.now_playing.get(player.guild.id)
+        if now_playing and now_playing.station.url == station.url:
+            station = now_playing.station
+
         # PyLav has already started the next track by now, if there is one.
         # Leave it alone if a member queued it. If PyLav's autoplay picked it,
         # the bot is the requester, and the station should play instead.
@@ -120,6 +142,62 @@ class GTARadio(commands.Cog):
 
         if not await self.play_station(player, station, player.guild.me):
             log.warning("Could not continue %s in guild %s", station.name, player.guild.id)
+
+    @tasks.loop(seconds=0.5)
+    async def update_loop(self):
+        """Skip parts of a station if needed, and show the song that is playing."""
+        for guild_id, now_playing in list(self.now_playing.items()):
+            try:
+                await self.update_station(guild_id, now_playing)
+            except Exception:
+                # Don't let a problem in one server stop the loop for all of them.
+                log.exception("Could not update the station in guild %s", guild_id)
+
+    async def update_station(self, guild_id: int, now_playing: NowPlaying):
+        player = self.pylav.get_player(guild_id)
+        if player is None:
+            # The bot has left the voice channel.
+            self.now_playing.pop(guild_id, None)
+            return
+        if player.paused or player.current is None:
+            return
+        station = now_playing.station
+        if await player.current.uri() != station.url:
+            return
+
+        # PyLav changes the position when a speed effect is on, so change it back.
+        # It uses milliseconds, and we use seconds.
+        position = player.timescale.reverse_position(await player.position()) / 1000
+        # Right after a start or a jump, PyLav can briefly report a wrong position.
+        if position < now_playing.start or position >= station.length - 1:
+            return
+
+        new_position = station.after_skip(position)
+        if new_position != position:
+            if new_position >= station.length:
+                # Nothing is left to play, so start over.
+                new_position = station.live_position()
+            now_playing.start = new_position
+            await player.seek(
+                player.timescale.adjust_position(new_position * 1000), requester=player.guild.me
+            )
+            return
+
+        # Wait a moment after a start, so that other cogs can handle the new track first.
+        song = station.song_at(position)
+        if song != now_playing.song and position >= now_playing.start + 2:
+            now_playing.song = song
+            self.show_song(player, station, song)
+
+    def show_song(self, player: Player, station: Station, song: str | None):
+        """Show the song in the name of the track that is playing."""
+        track = player.current
+        renamed_track = self.add_station_info(track.encoded, station, song)
+        # PyLav has no public way to rename a track while it plays.
+        # This only changes the name that PyLav shows. The audio isn't touched.
+        track._processed = decode_track(renamed_track)
+        # Tell other cogs, such as PyLavChannelStatus, that the name has changed.
+        self.bot.dispatch("gtaradio_song_change", player)
 
     def find_station(self, game: str, name: str) -> Station | None:
         for station in self.stations:
@@ -166,29 +244,29 @@ class GTARadio(commands.Cog):
             return False
         track = self.add_station_info(response.data.encoded, station)
 
-        # PyLav uses milliseconds.
         position = station.live_position()
-        end = station.next_skip(position)
         await player.play(
             track=track,
             query=query,
             requester=requester,
-            start_time=position * 1000,
-            end_time=end * 1000 if end else None,
+            start_time=int(position * 1000),  # PyLav uses milliseconds
         )
+        self.now_playing[player.guild.id] = NowPlaying(station, start=position)
         return True
 
     @staticmethod
-    def add_station_info(encoded_track: str, station: Station) -> str:
-        """Add the station's name, game and logo to a track.
+    def add_station_info(encoded_track: str, station: Station, song: str | None = None) -> str:
+        """Add the station's name, game, logo and current song to a track.
 
         The recordings have no title, so PyLav would show "Unknown title".
         Lavalink keeps the title inside the encoded track, so we have to encode it again.
         """
         track = decode_track(encoded_track)
+        # PyLav shows a track as "title - author".
+        author = f"{station.game} - {song}" if song else station.game
         return encode_track(
             title=station.name,
-            author=station.game,
+            author=author,
             artworkUrl=station.logo_url,
             length=track.info.length,
             identifier=track.info.identifier,
