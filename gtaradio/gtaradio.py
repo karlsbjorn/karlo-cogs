@@ -1,4 +1,6 @@
+import asyncio
 import logging
+from typing import Literal
 
 import discord
 from discord import app_commands
@@ -21,6 +23,7 @@ log = logging.getLogger("red.karlo-cogs.gtaradio")
 _ = Translator("GTARadio", __file__)
 
 MAX_AUTOCOMPLETE_CHOICES = 25
+SECONDS_BETWEEN_UPDATES = 0.5
 
 
 @cog_i18n(_)
@@ -49,17 +52,27 @@ class GTARadio(commands.Cog):
     @app_commands.describe(
         game="The game the station is from",
         station="The station to play",
-        ads="Play the ads, hosts and news. Turn this off to hear only music (default: on)",
+        mode="What to play: everything, no ads, or only music without hosts (default: everything)",
     )
-    async def gtaradio(self, ctx: commands.Context, game: str, station: str, ads: bool = True):
+    async def gtaradio(
+        self,
+        ctx: commands.Context,
+        game: str,
+        station: str,
+        mode: Literal["everything", "no ads", "only music"] = "everything",
+    ):
         """Play a radio station from a Grand Theft Auto game.
 
-        Turn off `ads` to hear only music, without ads, hosts or news.
-        Put the names in quotes if you don't use the slash command.
+        The mode can be one of these:
+        - `everything` - the whole station. This is the default.
+        - `no ads` - skip the ads, but keep the hosts and news.
+        - `only music` - skip everything that isn't a song.
+
+        Put the names and the mode in quotes if you don't use the slash command.
 
         **Examples:**
         - `[p]gtaradio "GTA Vice City" "Flash FM"`
-        - `[p]gtaradio "GTA Vice City" "Flash FM" no` - only music
+        - `[p]gtaradio "GTA Vice City" "Flash FM" "only music"`
         """
         await ctx.defer(ephemeral=True)
 
@@ -74,8 +87,14 @@ class GTARadio(commands.Cog):
         if player is None:
             return  # connect() has already told the user why
 
-        if not ads:
+        nothing_to_skip = False
+        if mode == "no ads":
+            nothing_to_skip = not chosen_station.ads
+            chosen_station = chosen_station.without_ads()
+        elif mode == "only music":
+            nothing_to_skip = not chosen_station.not_music
             chosen_station = chosen_station.only_music()
+
         if not await self.play_station(player, chosen_station, ctx.author):
             await self.send_message(
                 ctx,
@@ -89,10 +108,8 @@ class GTARadio(commands.Cog):
         text = _("Now playing **{station}** from {game}.").format(
             station=chosen_station.name, game=chosen_station.game
         )
-        if not ads and not chosen_station.not_music:
-            text += "\n" + _(
-                "I don't know of any ads or hosts on this station, so I'll play it all."
-            )
+        if nothing_to_skip:
+            text += "\n" + _("I don't know what to skip on this station, so I'll play it all.")
         await self.send_message(ctx, text, thumbnail=chosen_station.logo_url)
 
     @gtaradio.autocomplete("game")
@@ -128,7 +145,7 @@ class GTARadio(commands.Cog):
         if await self.bot.cog_disabled_in_guild(self, player.guild):
             return
 
-        # Keep playing only music if this server turned the ads off.
+        # Keep the mode that this server chose.
         now_playing = self.now_playing.get(player.guild.id)
         if now_playing and now_playing.station.url == station.url:
             station = now_playing.station
@@ -143,7 +160,7 @@ class GTARadio(commands.Cog):
         if not await self.play_station(player, station, player.guild.me):
             log.warning("Could not continue %s in guild %s", station.name, player.guild.id)
 
-    @tasks.loop(seconds=0.5)
+    @tasks.loop(seconds=SECONDS_BETWEEN_UPDATES)
     async def update_loop(self):
         """Skip parts of a station if needed, and show the song that is playing."""
         for guild_id, now_playing in list(self.now_playing.items()):
@@ -170,6 +187,14 @@ class GTARadio(commands.Cog):
         position = player.timescale.reverse_position(await player.position()) / 1000
         # Right after a start or a jump, PyLav can briefly report a wrong position.
         if position < now_playing.start or position >= station.length - 1:
+            return
+
+        # If a part to skip starts before the next update, wait for it, so that we jump on time.
+        time_left = station.time_until_skip(position)
+        if time_left is not None and time_left < SECONDS_BETWEEN_UPDATES:
+            await asyncio.sleep(time_left)
+            # Check everything again, because someone may have paused or changed the station.
+            await self.update_station(guild_id, now_playing)
             return
 
         new_position = station.after_skip(position)
